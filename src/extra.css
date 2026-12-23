@@ -256,3 +256,4 @@ body.tall #acts { left: calc(var(--W) * 1px - 40px); top: calc(var(--H) * 1px - 
 body.tall #roll:not([hidden]) ~ #acts { top: calc(var(--H) * 1px - 330px); } body.tall #acts .act { height: 96px; font-size: 32px; min-width: 200px; }
 body.tall #tray { bottom: 120px; } body.tall #tray .tc { width: 150px; height: 205px; font-size: 26px; }
 body.tall #info { left: 24px; top: 420px; width: 46%; font-size: 24px; }
+.action-game #m-create, .action-game #m-join, .action-game #m-create + .bar, .action-game .room-bar { display: none !important; } .action-game .capsule.tint:has(#m-create) { display: none !important; }

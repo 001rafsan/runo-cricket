@@ -14,6 +14,7 @@ import { create, think, adopt, applyMove, legal, VARIANTS, GAME } from './engine
 import { drawLogo, dieFace } from './cards.js';
 import play from './play.js';
 import META from './meta.js';
+import * as ACTION from './action.js';
 import { CAST, CHARS, faceUrl } from './characters.js';
 import { createScene, L } from './scene.js';
 import { createIntro } from './intro.js';
@@ -42,6 +43,8 @@ let noteT; const note = (t, ms = 3200) => { const e = $('note'); e.textContent =
 
 let G, S, me = 0, run = 0, input = null, busy = true, toastT;
 let table = []; // who sits where, by engine seat: { name, char, bot }
+if (ACTION.start) document.body.classList.add('action-game'); // a 3D action game: no online rooms (they play the turn-based version)
+let action = null; // the running 3D action game (games with their own action.js)
 let online = null; // { queue, wake, due, turnMs } while playing over the network
 const N = () => G?.n || cfg.mode;
 const at = p => (p - me + N()) % N(); // engine seat -> screen seat; you are always 0
@@ -73,7 +76,7 @@ function layout() { // after a resize or a change of table
     else { b.style.top = Math.max(6 - y, s.h * .1) + 'px'; b.style.left = s.x < L.W * .62 ? w * .72 + 'px' : 'auto'; b.style.right = s.x < L.W * .62 ? 'auto' : w * .8 + 'px'; }
   });
 }
-function sit(players, mine) { table = players; me = mine; S.arrange(N()); const cast = []; players.forEach((q, p) => { cast[at(p)] = q.char; }); S.chars.seat(cast, S.slots); S.chars.calm(); layout(); paintPics(); }
+function sit(players, mine) { table = players; me = mine; S.arrange(N()); const cast = []; players.forEach((q, p) => { cast[at(p)] = q.char; }); S.chars.seat(cast, S.slots); S.chars.calm(); S.board.seats?.(players.map(q => q.char)); layout(); paintPics(); }
 const reseat = () => { const cast = []; table.forEach((q, p) => { cast[at(p)] = q.char; }); S.chars.seat(cast, S.slots); };
 function resized() { fit(); if (!G) return; reseat(); layout(); paintPics(); S.board.sync(G, me, { instant: true }); syncCards({ stagger: 0 }); }
 
@@ -223,7 +226,7 @@ function resumeGame(saved) {
 }
 
 // ---- pointer, touch and keyboard
-const gl = $('gl'), playing = () => G && !menu.open && !login.open;
+const gl = $('gl'), playing = () => (G || action) && !menu.open && !login.open;
 const fit = () => { const st = document.documentElement.style; for (const k of ['W', 'H', 'cx', 'cy', 'k']) st.setProperty('--' + k, L[k]); };
 const pctx = e => ({ x: e.clientX, y: e.clientY, G, me, can: myTurn(), choose, e });
 gl.addEventListener('pointermove', e => { if (e.pointerType !== 'touch' && !S.board.drag?.()) S?.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); if (!G || !playing()) return; const c = S.board.pointer?.('move', pctx(e)); gl.style.cursor = c ?? (myTurn() && S.board.pick?.(e.clientX, e.clientY, G, me) ? 'pointer' : ''); });
@@ -239,6 +242,7 @@ addEventListener('pointerdown', sfx.unlock); addEventListener('keydown', sfx.unl
 addEventListener('keydown', e => {
   if (!playing() || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea') || e.target.closest?.('button,.target') && (e.key === 'Enter' || e.key === ' ')) return;
   const k = e.key.toLowerCase();
+  if (action) { if (k === 'escape') goBack(); return; } // the action game reads its own keys
   if (k === 'enter' || k === ' ') { e.preventDefault(); if (canRoll()) rollNow(); else { const b = (play.buttons(G, me, true) || []).find(x => !x.off && !x.run); if (b && myTurn()) choose(b.a); } }
   else if (myTurn() && play.key) { const a = play.key(G, me, k); if (a) choose(a); }
   else if (k === 'escape') goBack();
@@ -333,12 +337,13 @@ import('./firebase.js').then(m => m.fbWatch(profile => { if (profile) { cfg.name
 
 // ---- menu
 let played = 0, arrive = null, ready; const started = new Promise(r => { ready = r; });
-function stopGame() { run++; busy = true; online = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; cancelAsk?.(); input = null; S.setSpeed(cfg.speed); $('toast').classList.remove('on'); document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
+function stopGame() { action?.stop(); action = null; run++; busy = true; online = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; cancelAsk?.(); input = null; S.setSpeed(cfg.speed); $('toast').classList.remove('on'); document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
 // A dealt table with no player's hand, seen through the menu's portal
 function preview(mode) { S.setDeckStyle(cfg.rules); G = fresh(mode); S.clear(); S.board.clear(); S.look(0, 0); sit(localTable(+mode), 0); S.turn(-1, 1); for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; S.board.sync(G, 0, { instant: true, preview: true }); syncCards({ stagger: .006, preview: true }); }
 const menu = createIntro({ S, mode: cfg.mode, rules: cfg.rules, news: () => net.net.cfg.news, onRules: r => { cfg.rules = r; save(); S.setDeckStyle(r); rulesText(); }, sound: sfx, preview, onMenu: stopGame, names: () => localTable(4).map(x => x.name),
   onPlay: n => { if (!arrive) { cfg.mode = n; save(); } }, onLogin: () => login.enter(),
-  onArrive: n => { history.pushState({ in: 1 }, ''); S.shake(.45); if (arrive) { const f = arrive; arrive = null; S.setSpeed(1); f(); } else newGame(n); } });
+  onArrive: n => { history.pushState({ in: 1 }, ''); S.shake(.45); if (arrive) { const f = arrive; arrive = null; S.setSpeed(1); f(); } else if (ACTION.start) startAction(n); else newGame(n); } });
+async function startAction(n) { busy = true; G = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; action = ACTION.start({ char: cfg.char, name: cfg.name, mode: +n, rules: cfg.rules, sfx, bots: CHARS.filter(c => c !== cfg.char), botName, back: () => goBack() }); }
 const login = createLogin({ S, sound: sfx, note, local: () => cfg, onClose: () => menu.home(), onChange: m => { cfg.name = m.name; cfg.char = m.char; save(); label(); } });
 const rooms = createRooms({ note, sound: sfx, size: () => menu.size, rules: () => cfg.rules, min: 2, stepper: { key: 'size', list: GAME.modes, label: n => `${n} জন` } });
 const voice = createVoice({ net: net.net, on: net.on, send: net.send, note, onChange: () => { talk?.paint(); roomMic(); } });
@@ -369,8 +374,8 @@ function sheet() {
   const me = net.net.me;
   $('sheet-list').replaceChildren(
     item('<path d="M7 4.5v15l12-7.5z"/>', 'টেবিলে খেলো', () => $('portal').click(), 'hot'),
-    item('<path d="M12 5v14M5 12h14"/>', rooms.room ? 'আমার রুম' : 'রুম তৈরি', () => rooms.create()),
-    item('<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4"/>', 'জয়েন রুম', () => rooms.join()),
+    ...(ACTION.start ? [] : [item('<path d="M12 5v14M5 12h14"/>', rooms.room ? 'আমার রুম' : 'রুম তৈরি', () => rooms.create()),
+    item('<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4"/>', 'জয়েন রুম', () => rooms.join())]),
     item('<circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/>', me?.user ? `প্রোফাইল · ${me.name}` : 'লগ ইন / প্রোফাইল', profile),
     item('<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>', 'নিয়ম', () => $('d-rules').showModal()),
     item('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>', 'সেটিংস ও থিম', settings),
