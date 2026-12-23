@@ -34,7 +34,7 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
   hear.add(progress); const T = await load(); hear.delete(progress); if (!alive()) return null; o.sfx?.unlock?.();
   const quick = o.rules === 'quick', OV = quick ? 2 : 5, WK = quick ? 3 : 5, LV = LEVEL[o.mode] || LEVEL[2], foe = o.bots[(o.mode - 2) % o.bots.length], face = c => T['face_' + c];
   const TM = teams({ char: o.char, charName: CAST[o.char].name, name: o.name, foeName: o.botName?.(foe) || CAST[foe].name }, foe);
-  const A = createAct({ back: o.back, sfx: o.sfx, map: true, bg: '#171a30', fog: null }), FX = film(A, { exposure: 1.0, bloom: [.30, .5, .96] }), { scene, camera, input } = A, { lite, touch } = FX; camera.near = .3; camera.far = 900;
+  const A = createAct({ back: o.back, sfx: o.sfx, map: true, bg: '#171a30', fog: null, hold: true }), FX = film(A, { exposure: 1.0, bloom: [.30, .5, .96] }), { scene, camera, input } = A, { lite, touch } = FX; camera.near = .3; camera.far = 900;
   const st = stadium(A, T, { lite, home: TM[0], away: TM[1] }), H = hud(A), snd = groundSound(o.sfx), rough = roughMap(), el = A.el; let dead = false; FX.savers.push(() => { st.fill.castShadow = false; scene.traverse(q => { if (q.material) q.material.needsUpdate = true; }); });
 
   // ---------------------------------------------------------------- people
@@ -337,6 +337,6 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
   }
   const oops = e => { if (!dead) console.error(e); };
   if (import.meta.env.DEV) globalThis.crk = { A, C, view, get fast() { return FAST; }, set fast(v) { FAST = v; }, get B() { return B; }, get I() { return I; }, get crew() { return crew; }, get bats() { return bats; }, get score() { return score; }, st, FX, K, ump, ball, portrait, orbit, stands, TV, BOWLV, CLIP, swing, more, get rep() { return rep; }, TM, pets, V, finish: r => finish(r) };
-  try { await A.renderer.compileAsync(scene, camera); } catch { /* compiles on first use instead */ } ready(); play().catch(oops);
+  await FX.prepare(); ready(); play().catch(oops);
   return { stop() { dead = true; waits = []; globalThis.speechSynthesis?.cancel?.(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', mv); removeEventListener('pointerup', upp); snd.stop(); FX.dispose(); for (const t of TM) for (const p of t.men) p.kit_?.dispose(); umpKit.dispose(); scene.environment?.dispose?.(); A.stop(); } };
 }

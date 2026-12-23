@@ -2,6 +2,9 @@
 import { cover } from './cover.js';
 export const modes = [2, 3, 4]; // the menu's three choices are levels: easy, middle, hard
 let mod = null; const load = () => (mod ??= import('./match.js').catch(e => { mod = null; throw e; }));
+// The big files come down quietly while the loader is still counting; they wait in the browser's cache until preload unpacks them.
+const files = Object.values(import.meta.glob('./real/*', { query: '?url', import: 'default', eager: true }));
+export const early = () => { for (const u of files) fetch(u, { priority: 'low' }).then(r => r.blob()).catch(() => {}); };
 export const preload = () => load().then(m => m.warm()).catch(() => {});
 export function start(o) {
   let live = true, game = null; const c = cover('RUNO CRICKET', 'স্টেডিয়ামের আলো জ্বলছে…');

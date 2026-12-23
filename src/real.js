@@ -12,18 +12,20 @@ export const asset = f => FILES['./real/' + f];
 const low = () => /[?&]low\b/.test(location.search) || localStorage.getItem('runo-low') === '1';
 
 // A: the frame from createAct. Returns { touch, fps(), quality } and takes over drawing
-export function film(A, { exposure = 1, bloom = [.35, .5, .9], shadow = 2048 } = {}) {
+export function film(A, { exposure = 1, bloom = [.35, .5, .9], bloomScale = 1, shadow = 2048 } = {}) {
   const r = A.renderer, touch = A.input.touch, lite = touch || low(); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = exposure; r.shadowMap.type = THREE.PCFShadowMap; A.sun.shadow.mapSize.setScalar(lite ? Math.min(1024, shadow) : shadow);
   const savers = []; // things a game can switch off before the picture itself gets softer
   let composer = null, pass = null; const top = Math.min(devicePixelRatio, lite ? 1.6 : 1.75); let ratio = lite ? Math.min(top, 1.35) : Math.min(top, 1.5), slow = 0, fast = 0, avg = 16, hold = false;
-  if (!lite && bloom) { composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); composer.addPass(new RenderPass(A.scene, A.camera)); pass = new UnrealBloomPass(new THREE.Vector2(4, 4), ...bloom); composer.addPass(pass); composer.addPass(new OutputPass()); }
+  if (!lite && bloom) { composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); composer.addPass(new RenderPass(A.scene, A.camera)); pass = new UnrealBloomPass(new THREE.Vector2(4, 4), ...bloom); if (bloomScale !== 1) { const f = pass.setSize.bind(pass); pass.setSize = (w, h) => f(w * bloomScale, h * bloomScale); } composer.addPass(pass); composer.addPass(new OutputPass()); }
   const size = (w = innerWidth, h = innerHeight) => { r.setPixelRatio(ratio); r.setSize(w, h, false); if (composer) { composer.setPixelRatio(ratio); composer.setSize(w, h); } };
   A.setRender(dt => {
     composer ? composer.render(dt) : r.render(A.scene, A.camera);
     avg += (dt * 1000 - avg) * .05; if (avg > 25) { slow += dt; fast = 0; } else if (avg < 17.5) { fast += dt; slow = 0; } else slow = fast = 0; // keep it smooth: fewer pixels when slow, more when there is time to spare
     if (hold) return; if (slow > 1.6 && savers.length) { savers.shift()(); slow = 0; return; } if (slow > 1.6 && ratio > .6) { ratio = Math.max(.6, ratio * .84); slow = 0; size(); } if (fast > 12 && ratio < top * .99 && !document.hidden) { ratio = Math.min(top, ratio * 1.08); fast = 0; size(); }
   }, size);
-  return { touch, lite, savers, bloom: pass, lock(v) { ratio = v; hold = true; size(); }, get ms() { return avg; }, get ratio() { return ratio; }, dispose() { composer?.dispose(); } };
+  return { touch, lite, savers, bloom: pass, lock(v) { ratio = v; hold = true; size(); }, get ms() { return avg; }, get ratio() { return ratio; }, dispose() { composer?.dispose(); },
+    // behind the cover: every shader for the picture it will be drawn into (several at once, the page stays alive), then one frame
+    async prepare() { r.setRenderTarget(composer ? composer.readBuffer : null); let all; try { all = r.compileAsync(A.scene, A.camera); } finally { r.setRenderTarget(null); } await Promise.race([all.catch(() => {}), new Promise(f => setTimeout(f, 8000))]); composer ? composer.render(0) : r.render(A.scene, A.camera); A.reveal(); } };
 }
 
 const TL = new THREE.TextureLoader();

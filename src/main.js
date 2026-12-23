@@ -430,6 +430,8 @@ addEventListener('pagehide', saveGame);
 net.on('woke', () => { if (online) { stopGame?.(); menu.back(); note('৫ মিনিটের বেশি বাইরে ছিলে, তাই অনলাইন খেলা থেকে বের করে দেওয়া হয়েছে'); } });
 fit(); label();
 if (import.meta.env.DEV) window.__game = { get G() { return G; }, get me() { return me; }, get busy() { return busy || menu.open; }, get online() { return online; }, S, L, menu, login, rooms, net, think, choose: a => choose(a), get input() { return !!input; } };
+// a 3D game's big files start coming as soon as the page itself has arrived
+if (ACTION.early && !navigator.connection?.saveData) { if (document.readyState === 'complete') ACTION.early(); else addEventListener('load', () => ACTION.early(), { once: true }); }
 await menu.preload(p => S.prewarm(p)); // audio starts suspended; the first click resumes it
 // Every page has its own address: /play, /login, /profile, /rules, /settings, /room, /join. The bar follows what is on screen.
 const DIALOG_PATH = { 'd-rules': '/rules', 'd-set': '/settings', 'd-voice': '/voice', 'd-leave': '/play' };
