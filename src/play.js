@@ -13,10 +13,10 @@ export default {
     const t = teamOf(me), b = G.bat; let h = `<b>${TN[b]} ব্যাটিং: ${bn(G.score[b])}/${bn(G.out[b])}</b> (${ovs(G.faced[b])} ওভার) · তুমি ${TN[t]} দল`;
     h += G.inns === 1 ? `<br>জিততে দরকার ${bn(Math.max(0, G.target - G.score[b]))} রান, ${bn(G.balls - G.faced[b])} বলে` : `<br>${bn(G.balls - G.faced[b])} বল আর ${bn(G.wkts - G.out[b])} উইকেট বাকি`;
     const last = G.log[b].slice(-6).map(x => x === 'W' ? 'W' : bn(x)).join(' '); if (last) h += ` · শেষ বল: ${last}`;
-    if (!G.over && G.turn === me) h += G.phase === 'bat' ? '<br>বলের কাছে চেপে পেছনে টানো, ছেড়ে দিলেই শট। জোরে মারলে বল উড়বে: ফিল্ডারে লাগলে ক্যাচ!' : '<br>একজন ফিল্ডারকে টেনে ফাঁকা জায়গায় পাঠাও, বা "ফিল্ড ঠিক আছে"';
+    if (!G.over && G.turn === me) h += G.phase === 'bat' ? '<br>বলের কাছে চেপে পেছনে টানো, ছেড়ে দিলেই শট। জোরে মারলে বল উড়বে: ফিল্ডারে লাগলে ক্যাচ!' : '<br>একজন ফিল্ডারকে টেনে ফাঁকা জায়গায় পাঠাও, বা "ঠিক আছে" চাপো';
     return h;
   },
-  buttons(G, me) { if (G.over || G.turn !== me || G.phase !== 'field') return []; return [{ label: 'ফিল্ড ঠিক আছে', a: { t: 'ready' }, cls: 'green' }]; },
+  buttons(G, me) { if (G.over || G.turn !== me || G.phase !== 'field') return []; return [{ label: 'ঠিক আছে', a: { t: 'ready' }, cls: 'green' }]; },
   key(G, me, k) { return (k === 'enter' || k === ' ') && G.turn === me && G.phase === 'field' && !G.over ? { t: 'ready' } : null; },
   botWait: () => 700,
   why: () => 'এখন তোমার পালা নয়',

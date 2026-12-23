@@ -81,7 +81,7 @@ export function createBoard({ scene, camera }) {
     },
     drag: () => !!drag || on,
     screen(k) { const o = k < 0 ? ball : discs[k]; const w = o.getWorldPosition(V(0, 0, 0)).project(camera); return [(w.x + 1) / 2 * innerWidth, (1 - w.y) / 2 * innerHeight]; },
-    update(dt, T) { root.scale.setScalar(L.tall ? 1.35 : 1.12); root.position.z = L.tall ? -.1 : .2; C.update(dt); const s = 1 + Math.sin(T * 6) * .08; discs.forEach(d => { if (d.userData.ring.visible) d.userData.ring.scale.set(s, 1, s); });
+    update(dt, T) { root.scale.setScalar(L.tall ? 1.25 : 1.12); root.position.z = L.tall ? -.25 : .2; C.update(dt); const s = 1 + Math.sin(T * 6) * .08; discs.forEach(d => { if (d.userData.ring.visible) d.userData.ring.scale.set(s, 1, s); });
       if (batter && !busy) batter.pose(on && state?.phase === 'bat' ? 'aim' : 'idle', T); if (bowler) bowler.pose('idle', T + 1); },
     clear() { on = false; drag = null; arrow.visible = false; glow(); },
   };
