@@ -9,6 +9,7 @@ export function unlock() {
 }
 export function mute(m) { muted = m; if (out) out.gain.value = m ? 0 : vol; }
 export function volume(v) { vol = Math.max(0, Math.min(1, v)) * .8; if (out) out.gain.value = muted ? 0 : vol; }
+export const bus = () => (ac ? { ac, out, noise } : null); // for games that make their own longer sounds (crowd, engine)
 function env(v, at, dur) { const g = ac.createGain(), t = ac.currentTime + at; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); g.connect(out); return [g, t]; }
 function hiss(v, dur, f, at = 0, q = .8) { if (!ac) return; const [g, t] = env(v, at, dur), s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; s.connect(b).connect(g); s.start(t, Math.random() * .5, dur); }
 function tone(f0, f1, v, dur, at = 0, type = 'triangle') { if (!ac) return; const [g, t] = env(v, at, dur), o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.connect(g); o.start(t); o.stop(t + dur); }

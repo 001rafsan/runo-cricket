@@ -1,0 +1,6 @@
+// The cover shown while a stadium or a circuit loads (kept apart from real.js so the menu stays light)
+export function cover(title, line = '') {
+  const d = document.createElement('div'); d.className = 'r-cover'; d.innerHTML = `<style>.r-cover{position:fixed;inset:0;z-index:61;display:grid;place-content:center;gap:14px;text-align:center;background:radial-gradient(circle at 50% 40%,#241018,#07060b 70%);color:#fff;font-family:"Anek Bangla","Hind Siliguri",sans-serif;transition:opacity .5s}.r-cover h3{margin:0;font:400 min(15vw,84px)/1 "Lilita One",Impact,sans-serif;letter-spacing:.01em}.r-cover p{margin:0;font-size:18px;line-height:1.4;opacity:.75}.r-cover i{display:block;width:min(70vw,340px);height:6px;margin:6px auto 0;border-radius:9px;background:#ffffff1f;overflow:hidden}.r-cover i b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff3b3b,#ffd84a);border-radius:9px;transition:width .3s}</style><h3></h3><p></p><i><b></b></i>`;
+  d.querySelector('h3').textContent = title; d.querySelector('p').textContent = line; document.body.append(d); const bar = d.querySelector('b');
+  return { set: v => { bar.style.width = Math.round(v * 100) + '%'; }, say: t => { d.querySelector('p').textContent = t; }, done: () => { d.style.opacity = 0; d.style.pointerEvents = 'none'; setTimeout(() => d.remove(), 520); }, kill: () => d.remove() };
+}

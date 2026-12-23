@@ -19,7 +19,7 @@ const bn = x => String(x).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d
 // One look per table size, in each rule set; the words come from the game (meta.js)
 const MODES = Object.fromEntries(Object.entries(META.modes).map(([n, sub]) => [n, { sub }]));
 const LOOK = META.look, RULES = META.variants, VARIANTS = Object.keys(RULES);
-Object.entries(MODES).forEach(([n, M]) => { M.label = `${bn(n)} জন`; M.seats = Array.from({ length: n - 1 }, (_, i) => i + 1); });
+Object.entries(MODES).forEach(([n, M]) => { M.label = META.labels?.[n] || `${bn(n)} জন`; M.seats = META.foe?.[n] || Array.from({ length: n - 1 }, (_, i) => i + 1); });
 
 function sprite(c, v, style = 'classic') { // rounded card picture, sharp and out of focus
   const src = cardMaterial(c, v, style).map.image, w = 200, h = 310, cut = document.createElement('canvas'); cut.width = w; cut.height = h;

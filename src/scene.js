@@ -339,6 +339,7 @@ export function createScene(el) {
       if (!THEMES[t] || t === theme) return; theme = t; const T = THEMES[t]; backdrop = paintBackdrops(t);
       scene.background.set(T.bg); embers.material.color.set(T.ember); ring.gc.value.set(...T.glow); ring.cc.value.set(...T.core);
     }, get theme() { return theme; },
+    pause(on) { renderer.setAnimationLoop(on ? null : loop); }, // nothing of the table shows behind a full-screen 3D game
     arrange, onResize: resize, rows, get raised() { return raise; },
     raise(n) { const v = L.tall ? Math.min((rows(n) - 1) * hand().w * .52, Math.max(0, L.H - 1900)) : 0; if (v === raise) return false; raise = v; arrange(seats); return true; }, deckAt: () => pixel(deckPos),
     // show another scene in place of the table (the login world); null brings the table back

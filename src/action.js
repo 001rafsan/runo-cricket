@@ -1,2 +1,10 @@
-// A game with a real-time 3D mode replaces this file with its own: export function start(opts) returning { stop }.
-export const start = null;
+// The door to the stadium match: the menu only carries this small file; the stadium itself arrives when it is needed.
+import { cover } from './cover.js';
+export const modes = [2, 3, 4]; // the menu's three choices are levels: easy, middle, hard
+let mod = null; const load = () => (mod ??= import('./match.js').catch(e => { mod = null; throw e; }));
+export const preload = () => load().then(m => m.warm()).catch(() => {});
+export function start(o) {
+  let live = true, game = null; const c = cover('RUNO CRICKET', 'স্টেডিয়ামের আলো জ্বলছে…');
+  load().then(m => m.match(o, { progress: v => c.set(v), alive: () => live, ready: () => c.done() })).then(g => { if (live) game = g; else g?.stop(); }).catch(e => { console.error(e); if (live) { c.say('স্টেডিয়াম খোলা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করো।'); setTimeout(() => { if (live) o.back(); }, 2600); } });
+  return { stop() { live = false; c.kill(); game?.stop(); game = null; } };
+}

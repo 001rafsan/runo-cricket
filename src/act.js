@@ -51,7 +51,8 @@ export function createAct({ back, sfx, buttons = [], stick = true, help = '', ma
   const hemi = new THREE.HemisphereLight('#ffffff', '#5a7a4a', 1.4), sun = new THREE.DirectionalLight('#fff4dc', 2.2);
   sun.position.set(20, 40, 15); sun.castShadow = true; sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
   scene.add(hemi, sun, sun.target);
-  function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < .9 ? 72 : 60; camera.updateProjectionMatrix(); }
+  let sized = null, draw = () => renderer.render(scene, camera);
+  function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; if (!sized) camera.fov = w / h < .9 ? 72 : 60; camera.updateProjectionMatrix(); sized?.(w, h); }
   resize(); addEventListener('resize', resize);
   // ---- input
   const keys = new Set(), input = { x: 0, y: 0, keys, held: {}, pressed: {}, mouse: { x: 0, y: 0, down: false, on: false }, touch };
@@ -94,12 +95,12 @@ export function createAct({ back, sfx, buttons = [], stick = true, help = '', ma
   }
   // ---- loop
   let raf = 0, last = 0, T = 0, tick = null, live = true, paused = false;
-  const frame = now => { raf = requestAnimationFrame(frame); const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; if (paused) return; T += dt; tick?.(dt, T); input.pressed = {}; input.swipe = null; renderer.render(scene, camera); };
+  const frame = now => { raf = requestAnimationFrame(frame); const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; if (paused) return; T += dt; tick?.(dt, T); input.pressed = {}; input.swipe = null; draw(dt); };
   raf = requestAnimationFrame(frame);
   const vis = () => { paused = document.hidden; last = 0; }; document.addEventListener('visibilitychange', vis);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function stop() { if (!live) return; live = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('keydown', onKey); removeEventListener('keyup', offKey); document.removeEventListener('visibilitychange', vis); renderer.dispose(); scene.traverse(o => { o.geometry?.dispose?.(); }); el.remove(); }
-  return { el, renderer, scene, camera, sun, hemi, input, hud, toast, big, countdown, result, setButtons, wait, stop, map: map ? $('.a-map') : null, loop: f => { tick = f; }, get live() { return live; }, get time() { return T; } };
+  return { el, renderer, scene, camera, sun, hemi, input, hud, toast, big, countdown, result, setButtons, wait, stop, map: map ? $('.a-map') : null, loop: f => { tick = f; }, setRender: (f, onSize) => { draw = f; sized = onSize || (() => {}); resize(); }, get live() { return live; }, get time() { return T; } };
 }
 // keyboard + joystick direction: x right, y forward, each -1..1
 export function dir(input) { const k = input.keys; let x = input.x, y = input.y; if (k.has('a') || k.has('arrowleft')) x = -1; if (k.has('d') || k.has('arrowright')) x = 1; if (k.has('w') || k.has('arrowup')) y = 1; if (k.has('s') || k.has('arrowdown')) y = -1; return { x, y }; }

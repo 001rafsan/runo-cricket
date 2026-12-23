@@ -34,7 +34,7 @@ document.body.classList.add('booted', 'menu-on'); // logo and 0% are on screen w
 const $ = id => document.getElementById(id), bn = x => String(x).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
 const KEY = 'runo-cricket', cfg = { mode: GAME.mode, speed: 1, sound: true, theme: 'arena', rules: 'classic', name: 'তুমি', char: 'shark', bots: {}, pic: null };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY)) || {}); } catch { /* first visit */ }
-if (!CAST[cfg.char]) cfg.char = 'shark'; if (!GAME.modes.includes(+cfg.mode)) cfg.mode = GAME.mode; if (!VARIANTS.includes(cfg.rules)) cfg.rules = VARIANTS[0];
+if (!CAST[cfg.char]) cfg.char = 'shark'; if (!(ACTION.modes || GAME.modes).includes(+cfg.mode)) cfg.mode = ACTION.modes?.[0] ?? GAME.mode; if (!VARIANTS.includes(cfg.rules)) cfg.rules = VARIANTS[0];
 { const ul = document.getElementById('r-list'); ul.insertAdjacentHTML('beforeend', META.rules); }
 let rulesShown = null; // the rules page opens on the set being played, tabs flip between both
 function rulesText(r = rulesShown || cfg.rules) { rulesShown = r; const d = $('d-rules'); d.dataset.r = r; d.querySelectorAll('.r-tabs button').forEach(b => b.classList.toggle('on', b.dataset.r === r)); }
@@ -337,13 +337,13 @@ import('./firebase.js').then(m => m.fbWatch(profile => { if (profile) { cfg.name
 
 // ---- menu
 let played = 0, arrive = null, ready; const started = new Promise(r => { ready = r; });
-function stopGame() { action?.stop(); action = null; run++; busy = true; online = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; cancelAsk?.(); input = null; S.setSpeed(cfg.speed); $('toast').classList.remove('on'); document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
+function stopGame() { if (action) S.pause(false); action?.stop(); action = null; run++; busy = true; online = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; cancelAsk?.(); input = null; S.setSpeed(cfg.speed); $('toast').classList.remove('on'); document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
 // A dealt table with no player's hand, seen through the menu's portal
-function preview(mode) { S.setDeckStyle(cfg.rules); G = fresh(mode); S.clear(); S.board.clear(); S.look(0, 0); sit(localTable(+mode), 0); S.turn(-1, 1); for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; S.board.sync(G, 0, { instant: true, preview: true }); syncCards({ stagger: .006, preview: true }); }
+function preview(mode) { if (!GAME.modes.includes(+mode)) mode = GAME.modes.find(n => n > mode) || GAME.mode; S.setDeckStyle(cfg.rules); G = fresh(mode); S.clear(); S.board.clear(); S.look(0, 0); sit(localTable(+mode), 0); S.turn(-1, 1); for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; S.board.sync(G, 0, { instant: true, preview: true }); syncCards({ stagger: .006, preview: true }); }
 const menu = createIntro({ S, mode: cfg.mode, rules: cfg.rules, news: () => net.net.cfg.news, onRules: r => { cfg.rules = r; save(); S.setDeckStyle(r); rulesText(); }, sound: sfx, preview, onMenu: stopGame, names: () => localTable(4).map(x => x.name),
   onPlay: n => { if (!arrive) { cfg.mode = n; save(); } }, onLogin: () => login.enter(),
   onArrive: n => { history.pushState({ in: 1 }, ''); S.shake(.45); if (arrive) { const f = arrive; arrive = null; S.setSpeed(1); f(); } else if (ACTION.start) startAction(n); else newGame(n); } });
-async function startAction(n) { busy = true; G = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; action = ACTION.start({ char: cfg.char, name: cfg.name, mode: +n, rules: cfg.rules, sfx, bots: CHARS.filter(c => c !== cfg.char), botName, back: () => goBack() }); }
+async function startAction(n) { busy = true; S.pause(true); G = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; action = ACTION.start({ char: cfg.char, name: cfg.name, mode: +n, rules: cfg.rules, sfx, bots: CHARS.filter(c => c !== cfg.char), botName, back: () => goBack() }); }
 const login = createLogin({ S, sound: sfx, note, local: () => cfg, onClose: () => menu.home(), onChange: m => { cfg.name = m.name; cfg.char = m.char; save(); label(); } });
 const rooms = createRooms({ note, sound: sfx, size: () => menu.size, rules: () => cfg.rules, min: 2, stepper: { key: 'size', list: GAME.modes, label: n => `${n} জন` } });
 const voice = createVoice({ net: net.net, on: net.on, send: net.send, note, onChange: () => { talk?.paint(); roomMic(); } });
@@ -442,7 +442,7 @@ const fullPath = p => (p === '/' ? (BASE || '') + '/' : BASE + p);
 function syncUrl() { const p = fullPath(pagePath()); if (location.pathname !== p) history.replaceState(history.state, '', p + location.search); }
 const rawPath = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : location.pathname;
 const opening = rawPath.replace(/\/+$/, '') || '/';
-ready(); setTimeout(() => login.warm(), 400); history.replaceState(null, '', fullPath('/') + location.search); history.pushState({ menu: 1 }, '');
+ready(); setTimeout(() => login.warm(), 400); if (!navigator.connection?.saveData) setTimeout(() => ACTION.preload?.(), 2500); history.replaceState(null, '', fullPath('/') + location.search); history.pushState({ menu: 1 }, '');
 setInterval(syncUrl, 250); addEventListener('popstate', () => setTimeout(syncUrl, 0));
 async function enterPlay() {
   const saved = loadSavedGame();
