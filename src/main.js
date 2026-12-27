@@ -43,7 +43,7 @@ let noteT; const note = (t, ms = 3200) => { const e = $('note'); e.textContent =
 
 let G, S, me = 0, run = 0, input = null, busy = true, toastT;
 let table = []; // who sits where, by engine seat: { name, char, bot }
-if (ACTION.start) document.body.classList.add('action-game'); // a 3D action game: no online rooms (they play the turn-based version)
+if (ACTION.start) document.body.classList.add('action-game'); if (ACTION.show) document.body.classList.add('no-table'); // a 3D action game: no online rooms (they play the turn-based version)
 let action = null; // the running 3D action game (games with their own action.js)
 let online = null; // { queue, wake, due, turnMs } while playing over the network
 const N = () => G?.n || cfg.mode;
@@ -337,13 +337,16 @@ import('./firebase.js').then(m => m.fbWatch(profile => { if (profile) { cfg.name
 
 // ---- menu
 let played = 0, arrive = null, ready; const started = new Promise(r => { ready = r; });
-function stopGame() { if (action) S.pause(false); action?.stop(); action = null; run++; busy = true; online = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; cancelAsk?.(); input = null; S.setSpeed(cfg.speed); $('toast').classList.remove('on'); document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
+function stopGame() { if (action && !ACTION.show) S.pause(false); action?.stop(); action = null; run++; busy = true; online = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; cancelAsk?.(); input = null; S.setSpeed(cfg.speed); $('toast').classList.remove('on'); document.querySelectorAll('dialog[open]').forEach(d => d.close()); }
 // A dealt table with no player's hand, seen through the menu's portal
 function preview(mode) { if (!GAME.modes.includes(+mode)) mode = GAME.modes.find(n => n > mode) || GAME.mode; S.setDeckStyle(cfg.rules); G = fresh(mode); S.clear(); S.board.clear(); S.look(0, 0); sit(localTable(+mode), 0); S.turn(-1, 1); for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; S.board.sync(G, 0, { instant: true, preview: true }); syncCards({ stagger: .006, preview: true }); }
-const menu = createIntro({ S, mode: cfg.mode, rules: cfg.rules, news: () => net.net.cfg.news, onRules: r => { cfg.rules = r; save(); S.setDeckStyle(r); rulesText(); }, sound: sfx, preview, onMenu: stopGame, names: () => localTable(4).map(x => x.name),
-  onPlay: n => { if (!arrive) { cfg.mode = n; save(); } }, onLogin: () => login.enter(),
+const menu = createIntro({ S, show: ACTION.show, onCar: c => { sfx.special(); ACTION.car?.(c); }, onPick: m => { if (played++) pickSoon(m); }, mode: cfg.mode, rules: cfg.rules, news: () => net.net.cfg.news, onRules: r => { cfg.rules = r; save(); S.setDeckStyle(r); rulesText(); }, sound: sfx, preview, onMenu: stopGame, names: () => localTable(4).map(x => x.name),
+  onPlay: n => { if (!arrive) { cfg.mode = n; save(); if (ACTION.open) { sfx.unlock?.(); ACTION.open(actOf(n)); } } }, onLogin: () => login.enter(),
   onArrive: n => { history.pushState({ in: 1 }, ''); S.shake(.45); if (arrive) { const f = arrive; arrive = null; S.setSpeed(1); f(); } else if (ACTION.start) startAction(n); else newGame(n); } });
-async function startAction(n) { busy = true; S.pause(true); G = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; action = ACTION.start({ char: cfg.char, name: cfg.name, mode: +n, rules: cfg.rules, sfx, bots: CHARS.filter(c => c !== cfg.char), botName, back: () => goBack() }); }
+const actOf = n => ({ char: cfg.char, name: cfg.name, mode: +n, rules: cfg.rules, show: menu.show, note, sfx, bots: CHARS.filter(c => c !== cfg.char), botName, back: () => goBack() });
+async function startAction(n) { busy = true; S.pause(true, !!ACTION.show); G = null; for (const k of ['score', 'roll', 'acts', 'tray', 'info']) $(k).hidden = true; action = ACTION.start(actOf(n)); }
+// another world chosen in the menu: its files start coming while the player still looks at it
+let picking = 0; function pickSoon(m) { clearTimeout(picking); if (!navigator.connection?.saveData) picking = setTimeout(() => { if (menu.open && menu.size === m) ACTION.preload?.(m, actOf(m)); }, 900); }
 const login = createLogin({ S, sound: sfx, note, local: () => cfg, onClose: () => menu.home(), onChange: m => { cfg.name = m.name; cfg.char = m.char; save(); label(); } });
 const rooms = createRooms({ note, sound: sfx, size: () => menu.size, rules: () => cfg.rules, min: 2, stepper: { key: 'size', list: GAME.modes, label: n => `${n} জন` } });
 const voice = createVoice({ net: net.net, on: net.on, send: net.send, note, onChange: () => { talk?.paint(); roomMic(); } });
@@ -373,12 +376,12 @@ function sheet() {
   const item = (icon, text, f, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sh-item ' + cls; b.innerHTML = `<svg viewBox="0 0 24 24">${icon}</svg><span></span>`; b.querySelector('span').textContent = text; b.onclick = () => closeSheet(f); return b; };
   const me = net.net.me;
   $('sheet-list').replaceChildren(
-    item('<path d="M7 4.5v15l12-7.5z"/>', 'টেবিলে খেলো', () => $('portal').click(), 'hot'),
+    item('<path d="M7 4.5v15l12-7.5z"/>', ACTION.show ? 'খেলা শুরু' : 'টেবিলে খেলো', () => $('portal').click(), 'hot'),
     ...(ACTION.start ? [] : [item('<path d="M12 5v14M5 12h14"/>', rooms.room ? 'আমার রুম' : 'রুম তৈরি', () => rooms.create()),
     item('<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4"/>', 'জয়েন রুম', () => rooms.join())]),
     item('<circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/>', me?.user ? `প্রোফাইল · ${me.name}` : 'লগ ইন / প্রোফাইল', profile),
     item('<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>', 'নিয়ম', () => $('d-rules').showModal()),
-    item('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>', 'সেটিংস ও থিম', settings),
+    item('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>', ACTION.show ? 'সেটিংস' : 'সেটিংস ও থিম', settings),
     item('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>', cfg.sound ? 'শব্দ বন্ধ করো' : 'শব্দ চালু করো', () => $('m-sound').click()),
     item('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 'ফুল স্ক্রিন', () => $('m-full').click()),
     ...(installAsk && !standalone() ? [item('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', 'অ্যাপ ইনস্টল করো', () => $('s-install').click())] : []),
@@ -431,8 +434,8 @@ net.on('woke', () => { if (online) { stopGame?.(); menu.back(); note('৫ মি
 fit(); label();
 if (import.meta.env.DEV) window.__game = { get G() { return G; }, get me() { return me; }, get busy() { return busy || menu.open; }, get online() { return online; }, S, L, menu, login, rooms, net, think, choose: a => choose(a), get input() { return !!input; } };
 // a 3D game's big files start coming as soon as the page itself has arrived
-if (ACTION.early && !navigator.connection?.saveData) { if (document.readyState === 'complete') ACTION.early(); else addEventListener('load', () => ACTION.early(), { once: true }); }
-await menu.preload(p => S.prewarm(p)); // audio starts suspended; the first click resumes it
+if (ACTION.early && !navigator.connection?.saveData) { if (document.readyState === 'complete') ACTION.early(cfg.mode); else addEventListener('load', () => ACTION.early(cfg.mode), { once: true }); }
+await menu.preload(ACTION.show ? p => p(1) : p => S.prewarm(p)); if (ACTION.show && menu.open) S.pause(true, true); // audio starts suspended; the first click resumes it
 // Every page has its own address: /play, /login, /profile, /rules, /settings, /room, /join. The bar follows what is on screen.
 const DIALOG_PATH = { 'd-rules': '/rules', 'd-set': '/settings', 'd-voice': '/voice', 'd-leave': '/play' };
 function pagePath() {
@@ -444,7 +447,7 @@ const fullPath = p => (p === '/' ? (BASE || '') + '/' : BASE + p);
 function syncUrl() { const p = fullPath(pagePath()); if (location.pathname !== p) history.replaceState(history.state, '', p + location.search); }
 const rawPath = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : location.pathname;
 const opening = rawPath.replace(/\/+$/, '') || '/';
-ready(); setTimeout(() => login.warm(), 400); if (!navigator.connection?.saveData) setTimeout(() => ACTION.preload?.(), 2500); history.replaceState(null, '', fullPath('/') + location.search); history.pushState({ menu: 1 }, '');
+ready(); if (!ACTION.show) setTimeout(() => login.warm(), 400); if (!navigator.connection?.saveData) setTimeout(() => ACTION.preload?.(menu.size, actOf(menu.size)), 1500); history.replaceState(null, '', fullPath('/') + location.search); history.pushState({ menu: 1 }, '');
 setInterval(syncUrl, 250); addEventListener('popstate', () => setTimeout(syncUrl, 0));
 async function enterPlay() {
   const saved = loadSavedGame();

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 const CSS = `
 #act { position: fixed; inset: 0; z-index: 60; background: #0d0a14; touch-action: none; user-select: none; -webkit-user-select: none; font-family: "Anek Bangla","Hind Siliguri",sans-serif; color: #fff; }
+#act.idle { opacity: .001 !important; pointer-events: none; z-index: 9; } #act.under { z-index: 9; pointer-events: none; } #act:is(.idle, .under) > :not(canvas.view) { visibility: hidden; }
 #act canvas.view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #act .a-back { position: absolute; top: 14px; right: 14px; width: 58px; height: 58px; border-radius: 50%; border: 0; background: #1b070bcc; box-shadow: inset 0 0 0 3px #ffffff2e; display: grid; place-items: center; cursor: pointer; z-index: 3; }
 #act .a-back svg { width: 34px; fill: none; stroke: #ffd9c9; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -22,7 +23,7 @@ const CSS = `
 #act .a-btns button.on { transform: translateY(4px); box-shadow: 0 2px 0 #17161a; }
 #act .a-help { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 6px 14px; border-radius: 14px; background: #0a0810aa; font: 500 16px/1.3 "Anek Bangla",sans-serif; pointer-events: none; z-index: 2; white-space: nowrap; transition: opacity 1s; }
 #act .a-end { position: absolute; inset: 0; display: grid; place-items: center; background: #000a; backdrop-filter: blur(6px); z-index: 4; }
-#act .a-card { width: min(560px, 92vw); padding: 26px 26px 22px; border-radius: 28px; background: #141316; box-shadow: inset 0 0 0 1px #ffffff26; }
+#act .a-card { box-sizing: border-box; width: min(560px, 92vw); padding: 26px 26px 22px; border-radius: 28px; background: #141316; box-shadow: inset 0 0 0 1px #ffffff26; }
 #act .a-card h2 { margin: 0 0 14px; font: 700 34px/1.2 "Anek Bangla",sans-serif; }
 #act .a-card .row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #ffffff22; font: 600 19px/1.3 "Anek Bangla",sans-serif; }
 #act .a-card .row b { color: #ffd84a; }
@@ -36,16 +37,16 @@ const CSS = `
 const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
 export { bn };
 
-export function createAct({ back, sfx, buttons = [], stick = true, help = '', map = false, bg = '#87c8f0', fog = [40, 140], hold = false }) {
+export function createAct({ back, sfx, buttons = [], stick = true, help = '', map = false, bg = '#87c8f0', fog = [40, 140], hold = false, aa = true }) {
   if (!document.getElementById('act-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'act-css', textContent: CSS }));
   const el = document.createElement('div'); el.id = 'act';
   el.innerHTML = `<canvas class="view"></canvas><div class="a-hud"></div><button class="a-back" aria-label="মেনুতে ফিরে যাও"><svg viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7"/></svg></button><div class="a-toast"></div><div class="a-mid"></div>${stick ? '<div class="a-stick"><i></i></div>' : ''}<div class="a-btns"></div>${help ? `<div class="a-help">${help}</div>` : ''}${map ? '<canvas class="a-map" width="300" height="300"></canvas>' : ''}`;
   document.body.append(el);
   const $ = s => el.querySelector(s), canvas = $('canvas.view');
   const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: aa, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.debug.checkShaderErrors = !!import.meta.env?.DEV && !/[?&]quick/.test(location.search);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(bg); if (fog) scene.fog = new THREE.Fog(bg, fog[0], fog[1]);
   const camera = new THREE.PerspectiveCamera(60, 1, .1, 600);
   const hemi = new THREE.HemisphereLight('#ffffff', '#5a7a4a', 1.4), sun = new THREE.DirectionalLight('#fff4dc', 2.2);
@@ -56,7 +57,7 @@ export function createAct({ back, sfx, buttons = [], stick = true, help = '', ma
   resize(); addEventListener('resize', resize);
   // ---- input
   const keys = new Set(), input = { x: 0, y: 0, keys, held: {}, pressed: {}, mouse: { x: 0, y: 0, down: false, on: false }, touch };
-  const onKey = e => { if (e.repeat) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); keys.add(k); input.pressed[k] = true; };
+  let parked = false; const onKey = e => { if (parked || e.repeat) return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); keys.add(k); input.pressed[k] = true; };
   const offKey = e => keys.delete(e.key.toLowerCase());
   addEventListener('keydown', onKey); addEventListener('keyup', offKey); const blur = () => keys.clear(); addEventListener('blur', blur); // a key held while the window loses focus never sends its release
   canvas.addEventListener('pointermove', e => { input.mouse.x = e.clientX / innerWidth * 2 - 1; input.mouse.y = -(e.clientY / innerHeight) * 2 + 1; input.mouse.on = e.pointerType === 'mouse'; });
@@ -95,12 +96,12 @@ export function createAct({ back, sfx, buttons = [], stick = true, help = '', ma
   }
   // ---- loop
   let raf = 0, last = 0, T = 0, tick = null, live = true, paused = false;
-  const frame = now => { raf = requestAnimationFrame(frame); const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; if (paused) return; T += dt; tick?.(dt, T); input.pressed = {}; input.swipe = null; if (!hold) draw(dt); };
+  const frame = now => { raf = requestAnimationFrame(frame); const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; if (paused || parked) return; T += dt; tick?.(dt, T); input.pressed = {}; input.swipe = null; if (!hold) draw(dt); };
   raf = requestAnimationFrame(frame);
   const vis = () => { paused = document.hidden; last = 0; }; document.addEventListener('visibilitychange', vis);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function stop() { if (!live) return; live = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('keydown', onKey); removeEventListener('keyup', offKey); removeEventListener('blur', blur); document.removeEventListener('visibilitychange', vis); renderer.dispose(); scene.traverse(o => { o.geometry?.dispose?.(); }); el.remove(); }
-  return { el, renderer, scene, camera, sun, hemi, input, hud, toast, big, countdown, result, setButtons, wait, stop, map: map ? $('.a-map') : null, loop: f => { tick = f; }, reveal() { hold = false; last = 0; }, setRender: (f, onSize) => { draw = f; sized = onSize || (() => {}); resize(); }, get live() { return live; }, get time() { return T; } };
+  return { el, renderer, scene, camera, sun, hemi, input, hud, toast, big, countdown, result, setButtons, wait, stop, park(on) { parked = on; last = 0; keys.clear(); input.pressed = {}; el.classList.toggle('idle', on); if (on) el.querySelector('.a-end')?.remove(); }, map: map ? $('.a-map') : null, loop: f => { tick = f; }, reveal() { hold = false; last = 0; }, setRender: (f, onSize) => { draw = f; sized = onSize || (() => {}); resize(); }, get live() { return live; }, get time() { return T; } };
 }
 // keyboard + joystick direction: x right, y forward, each -1..1
 export function dir(input) { const k = input.keys; let x = input.x, y = input.y; if (k.has('a') || k.has('arrowleft')) x = -1; if (k.has('d') || k.has('arrowright')) x = 1; if (k.has('w') || k.has('arrowup')) y = 1; if (k.has('s') || k.has('arrowdown')) y = -1; return { x, y }; }

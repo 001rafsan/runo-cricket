@@ -285,7 +285,9 @@ export function createScene(el) {
   // Never supersample above native devicePixelRatio; cap at 1.5x so integrated laptop GPUs stay 60fps smooth and crisp
   const ratio = Math.min(COARSE ? 1.5 : 1.5, devicePixelRatio || 1);
   let seats = 4;
+  let tiny = false; // while a 3D game has the screen, the table's canvas gives its memory back
   function resize() {
+    if (tiny) { renderer.setPixelRatio(1); renderer.setSize(4, 4, false); return; }
     measure(); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight; camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(L.H / 2 / F)); camera.updateProjectionMatrix();
     room.scale.setScalar(L.tall ? 1.55 : Math.max(1, L.W / 2500)); arrange(seats);
@@ -339,7 +341,7 @@ export function createScene(el) {
       if (!THEMES[t] || t === theme) return; theme = t; const T = THEMES[t]; backdrop = paintBackdrops(t);
       scene.background.set(T.bg); embers.material.color.set(T.ember); ring.gc.value.set(...T.glow); ring.cc.value.set(...T.core);
     }, get theme() { return theme; },
-    pause(on) { renderer.setAnimationLoop(on ? null : loop); }, // nothing of the table shows behind a full-screen 3D game
+    pause(on, small = false) { tiny = on && small; resize(); renderer.setAnimationLoop(on ? null : loop); }, // nothing of the table shows behind a full-screen 3D game
     arrange, onResize: resize, rows, get raised() { return raise; },
     raise(n) { const v = L.tall ? Math.min((rows(n) - 1) * hand().w * .52, Math.max(0, L.H - 1900)) : 0; if (v === raise) return false; raise = v; arrange(seats); return true; }, deckAt: () => pixel(deckPos),
     // show another scene in place of the table (the login world); null brings the table back

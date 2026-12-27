@@ -14,28 +14,30 @@ import { CAST, CHARS, faceUrl } from './characters.js';
 import { hero } from './hero.js';
 
 const { PI, sin, cos, abs, max, min, hypot, atan2, random, floor, sign } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => max(a, min(b, v)), mixn = (a, b, k) => a + (b - a) * k, D2R = PI / 180;
-const AUTO = import.meta.env.DEV && (() => { try { return localStorage.getItem('runo-auto'); } catch { return null; } })();
+const TEST = import.meta.env.DEV && (() => { try { return localStorage.getItem('runo-auto'); } catch { return null; } })();
 const SKIP = import.meta.env.DEV && new URLSearchParams(location.search).get('start'); // tests jump straight to 'bat' or 'bowl'
 let FAST = import.meta.env.DEV && +new URLSearchParams(location.search).get('fast') || 1;
 const picture = url => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = url; });
 
 let files = null;
 const load = on => files ??= together({
-  human: loadHuman(asset('human.dat')), sky: tex('sky.jpg'), grass: tex('grass.jpg', { srgb: false, repeat: 1 }), grassN: tex('grass_n.jpg', { srgb: false, repeat: 1 }), pitch: tex('pitch.jpg'), pitchN: tex('pitch_n.jpg', { srgb: false, repeat: [2, 14] }), crowd: tex('crowd.webp', { srgb: false }),
+  human: loadHuman(asset('human.dat')), sky: tex('sky.jpg'), skyDay: tex('sky_day.webp'), skyNight: tex('sky_night.webp'), grass: tex('grass.jpg', { srgb: false, repeat: 1 }), grassN: tex('grass_n.jpg', { srgb: false, repeat: 1 }), pitch: tex('pitch.jpg'), pitchN: tex('pitch_n.jpg', { srgb: false, repeat: [2, 14] }), crowd: tex('crowd.webp', { srgb: false }),
   ...Object.fromEntries(CHARS.map(c => ['face_' + c, picture(faceUrl(c))])),
 }, v => { for (const f of hear) f(v); }).catch(e => { files = null; throw e; });
-const hear = new Set(); export const warm = () => load();
+const hear = new Set(), MUTE = groundSound(null); export const warm = () => load();
 
 // where each stroke's bat meets the ball, from the batter's own spot (x is the off side), and how high
 const MEET = { drive: [-.296, .57], cover: [-.41, .57], loft: [-.20, .70], pull: [-.536, .63], cut: [-1.0, .21], glance: [-.128, .43], sweep: [-.668, .73], block: [-.25, .36], duck: [0, 0] };
 const LEVEL = { 2: { n: 'সহজ', win: 1.4, catchP: .84, bot: 0, ring: 1 }, 3: { n: 'মাঝারি', win: 1.12, catchP: .9, bot: 1, ring: 1 }, 4: { n: 'কঠিন', win: .95, catchP: .94, bot: 2, ring: 0 } };
 
-export async function match(o, { progress = () => {}, alive = () => true, ready = () => {} } = {}) {
-  hear.add(progress); const T = await load(); hear.delete(progress); if (!alive()) return null; o.sfx?.unlock?.();
-  const quick = o.rules === 'quick', OV = quick ? 2 : 5, WK = quick ? 3 : 5, LV = LEVEL[o.mode] || LEVEL[2], foe = o.bots[(o.mode - 2) % o.bots.length], face = c => T['face_' + c];
-  const TM = teams({ char: o.char, charName: CAST[o.char].name, name: o.name, foeName: o.botName?.(foe) || CAST[foe].name }, foe);
-  const A = createAct({ back: o.back, sfx: o.sfx, map: true, bg: '#171a30', fog: null, hold: true }), FX = film(A, { exposure: 1.0, bloom: [.30, .5, .96] }), { scene, camera, input } = A, { lite, touch } = FX; camera.near = .3; camera.far = 900;
-  const st = stadium(A, T, { lite, home: TM[0], away: TM[1] }), H = hud(A), snd = groundSound(o.sfx), rough = roughMap(), el = A.el; let dead = false; FX.savers.push(() => { st.fill.castShadow = false; scene.traverse(q => { if (q.material) q.material.needsUpdate = true; }); });
+// One ground is built and kept: behind the menu the two sides play on by themselves; one click and the player's match begins.
+// Returns { attract, enter, begin, leave, stale, stop } like the other RUNO worlds (stage.js).
+export async function game(o, { progress = () => {}, alive = () => true, park = false } = {}) {
+  hear.add(progress); const T = await load(); hear.delete(progress); if (!alive()) return null; const breath = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  const face = c => T['face_' + c]; let quick, OV, WK, LV, foe, TM, demo = false, AUTO = TEST; const sf = () => demo ? null : o.sfx;
+  const read = () => { quick = o.rules === 'quick'; OV = quick ? 2 : 5; WK = quick ? 3 : 5; LV = LEVEL[o.mode] || LEVEL[2]; foe = o.bots[(o.mode - 2) % o.bots.length] || o.bots[0]; TM = teams({ char: o.char, charName: CAST[o.char].name, name: o.name, foeName: o.botName?.(foe) || CAST[foe].name }, foe); }; read();
+  const A = createAct({ back: () => o.back(), sfx: { win: () => sf()?.win?.(), lose: () => sf()?.lose?.() }, map: true, bg: '#171a30', fog: null, hold: true }), FX = film(A, { exposure: 1.0, bloom: [.30, .5, .96] }), { scene, camera, input } = A, { lite, touch } = FX; camera.near = .3; camera.far = 900;
+  const st = stadium(A, T, { lite, home: TM[0], away: TM[1] }), H = hud(A), rough = roughMap(), el = A.el; let dead = false, snd = MUTE; el.style.opacity = 0; el.style.transition = 'opacity .4s'; el.classList.add('under'); if (park) A.park(true); await breath(); FX.savers.push(() => { st.fill.castShadow = false; scene.traverse(q => { if (q.material) q.material.needsUpdate = true; }); });
 
   // ---------------------------------------------------------------- people
   const all = [];
@@ -56,7 +58,7 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
   const PX = lite ? 512 : 1024, kitOf = (t, p) => p.kit_ ??= paintKit({ size: PX, ...t.kit, skin: p.skin, number: p.num, name: p.n, badge: face(t.char), hat: t.kit.dark, stubble: p.beard ? .6 : .3 });
   const umpKit = paintKit({ size: 512, shirt: '#7f9cc4', legs: '#1b2030', dark: '#20242f', trim: '#c4142f', plain: true, brand: '', hat: '#f1efe6', skin: '#a56b46' }), ump = person(ROLE.umpire, umpKit), leg = person(ROLE.umpire, umpKit, { lod: 1 }); ump.play(CLIP.umpire); leg.play(CLIP.umpire);
   // the RUNO characters, as the two sides' mascots by the rope
-  const pets = [[o.char, -13], [foe, 13]].map(([id, x]) => { const g = hero(id, { scale: 1.75 }); g.position.set(x, 0, -61.4); g.lookAt(0, 0, 0); scene.add(g); return { g, k: id }; });
+  let pets = []; const mascots = () => { for (const p of pets) p.g.removeFromParent(); pets = [[o.char, -13], [foe, 13]].map(([id, x]) => { const g = hero(id, { scale: 1.75 }); g.position.set(x, 0, -61.4); g.lookAt(0, 0, 0); scene.add(g); return { g, k: id }; }); }; mascots();
   let crew = [], bats = [], I = null, B = null, F = [];
 
   // ---------------------------------------------------------------- the ball, its trail, dust, marks and aids
@@ -77,8 +79,8 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
   const tapped = () => { const p = input.pressed; return p[' '] || p.enter || p.tap || p.mouse || p.g || p.escape_; }, rest = s => { const e = now + s, b = now + .6; return until(() => now >= e || now > b && tapped()); }; // can be skipped
   // ---------------------------------------------------------------- cameras
   const tmp2 = V();
-  const C = { p: V(0, 8, 42), l: V(0, 1, -9), f: 19, tp: V(), tl: V(), tf: 19, k: 5, fn: null, t: 0, cut: true, shake: 0, alt: 0 };
-  const view = (fn, cut = true) => { C.fn = fn; C.t = 0; C.cut = cut; };
+  const C = { p: V(0, 8, 42), l: V(0, 1, -9), f: 19, tp: V(), tl: V(), tf: 19, k: 5, fn: null, t: 0, cut: true, shake: 0, alt: 0, sx: 0, sy: 0 };
+  const view = (fn, cut = true) => { if (demo) return; C.fn = fn; C.t = 0; C.cut = cut; };
   const TV = () => { if (C.alt && I?.user) { C.tp.set(-.55 * (B?.m || 1), 2.75, -15.2); C.tl.set(.05, .7, 6); C.tf = 40; } else { C.tp.set(0, 7.0, 36); C.tl.set(0, .75, -6.9); C.tf = 17; } C.k = 4; };
   const BOWLV = () => { C.tp.set(.3, 6.2, 29); C.tl.set(0, .45, -6.3); C.tf = 19.5; C.k = 4; };
   const orbit = (x, y, z, r, h, a, w = .1, f = 26) => t => { const b = a + t * w; C.tp.set(x + sin(b) * r, h, z + cos(b) * r); C.tl.set(x, y, z); C.tf = f; C.k = 6; };
@@ -90,7 +92,7 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
   }
   function film_(dt) {
     C.t += dt; C.fn?.(C.t, dt); const k = C.cut ? 1 : 1 - Math.exp(-C.k * dt); C.cut = false; C.p.lerp(C.tp, k); C.l.lerp(C.tl, k); C.f += (C.tf - C.f) * k; C.shake *= Math.exp(-dt * 6);
-    camera.position.copy(C.p); if (C.shake > .002) camera.position.add(V((random() - .5) * C.shake, (random() - .5) * C.shake, 0)); camera.lookAt(C.l); const tallS = camera.aspect < .8; camera.fov = tallS ? min(75, C.f * 1.22) : C.f; const w = innerWidth, h = innerHeight; if (tallS) camera.setViewOffset(w, h, 0, h * .085, w, h); else if (camera.view) camera.clearViewOffset(); camera.updateProjectionMatrix();
+    camera.position.copy(C.p); if (C.shake > .002) camera.position.add(V((random() - .5) * C.shake, (random() - .5) * C.shake, 0)); camera.lookAt(C.l); const tallS = camera.aspect < .8; camera.fov = tallS ? min(75, C.f * 1.22) : C.f; const w = innerWidth, h = innerHeight; if (C.sx || C.sy) camera.setViewOffset(w, h, C.sx * w, C.sy * h, w, h); else if (tallS) camera.setViewOffset(w, h, 0, h * .085, w, h); else if (camera.view) camera.clearViewOffset(); camera.updateProjectionMatrix();
     camera.updateMatrixWorld(); const px = innerHeight / (2 * Math.tan(camera.fov * D2R / 2)); for (const m of all) m.h.detail(m.h.g.position.distanceTo(C.p) > 1.8 * px / 230 ? 1 : 0);
   }
 
@@ -105,7 +107,7 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
     for (const m of REC.list) { const dy = b[j + x + 2] - b[k + x + 2]; m.h.g.position.set(L(x), 0, L(x + 1)); m.h.g.rotation.y = b[k + x + 2] + atan2(sin(dy), cos(dy)) * u; x += 3; for (const n of m.h.bones) { n.position.set(L(x), L(x + 1), L(x + 2)); Q1.fromArray(b, k + x + 3); Q2.fromArray(b, j + x + 3); n.quaternion.slerpQuaternions(Q1, Q2, u); x += 7; } }
   }
   async function replay(from, to, rate, cam) { // rate: a number or f(time)
-    if (REC.n < 20 || dead) return; REC.on = false; from = max(from, REC.t[0]); to = min(to, REC.t[REC.n - 1]); H.replay(true); H.vis(false); view(cam); trail.length = 0; rep = { t: from, to, rate }; const b = now + .3; await until(() => rep.t >= to || now > b && tapped()); rep = null; for (const m of REC.list) if (all.includes(m)) { m.set(); m.h.tick(0); } H.replay(false); H.vis(true); trail.length = 0;
+    if (REC.n < 20 || dead || demo) return; REC.on = false; from = max(from, REC.t[0]); to = min(to, REC.t[REC.n - 1]); H.replay(true); H.vis(false); view(cam); trail.length = 0; rep = { t: from, to, rate }; const b = now + .3; await until(() => rep.t >= to || now > b && tapped()); rep = null; for (const m of REC.list) if (all.includes(m)) { m.set(); m.h.tick(0); } H.replay(false); H.vis(true); trail.length = 0;
   }
 
   // ---------------------------------------------------------------- where the ball is
@@ -131,7 +133,7 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
     me.go(B.rx, B.rz, { dur: B.ru, ease: 0, fade: .3 }); on(-K_LEAP, () => { me.put(B.rx, B.rz, PI).play(CLIP.bowl, .09); }); on(CLIP.bowl.end - K_LEAP, () => { me.absorb(CLIP.bowl.travel).play(CLIP.ready, .3); });
     for (let i = 2; i < 11; i++) if (abs(F[i].z + 15) > 1.6) { const c = crew[i], f = F[i], w = c.yaw, k = f.deep ? 2.4 : 1.5; on(-B.ru - .3 + random() * .3, () => { c.go(c.x + sin(w) * k, c.z + cos(w) * k, { dur: B.ru + .5, fade: .3, then: () => c.play(CLIP.ready, .25) }); }); }
     on(-.75, () => { ump.play(CLIP.stoop, .4); leg.play(CLIP.stoop, .4); other().go(1.42, 7.7, { dur: 1.3, bat: true, then: () => other().play(CLIP.lean, .3) }); }); on(-.42, () => { striker().play(CLIP.backlift, .12); REC.on = true; });
-    on(0, () => { B.path = { pts: d.pts, t0: 0 }; o.sfx?.card?.(); st.cheer(.22, 1.2); B.log.kmh = Math.round(b.v * 5.4); if (I.user && LV.ring) { mark.position.set(b.bx * B.m, .012, b.bz); mark.visible = true; } });
+    on(0, () => { B.path = { pts: d.pts, t0: 0 }; sf()?.card?.(); st.cheer(.22, 1.2); B.log.kmh = Math.round(b.v * 5.4); if (I.user && LV.ring) { mark.position.set(b.bx * B.m, .012, b.bz); mark.visible = true; } });
     if (d.bounce) on(d.bounce.t, () => { snd.thud(.25); puff(d.bounce.x * B.m, .05, d.bounce.z, 4); m4.makeTranslation(d.bounce.x * B.m, .009, d.bounce.z); spots.setMatrixAt(spotN++ % 40, m4); spots.count = min(40, spotN); spots.instanceMatrix.needsUpdate = true; });
     // nothing hit it: stumps, pads or the keeper
     on(B.ts, () => { if (!B.hit && !B.over) passed(); });
@@ -144,7 +146,7 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
     if (B.shot || B.over) return; const d = B.del, me = striker(), wide = d.wide && abs(d.cx) > 1.3, s = K.shot({ e, kind, dir, del: d, win: LV.win * (kind === 'def' ? 1.35 : 1) * (I.user ? 1 : 1 / LV.win) }); if (wide) s.g = 'miss'; B.shot = { ...s, e, t: B.T };
     const M = MEET[s.clip], at = xzAt(d.pts, K.BAT.z + M[1]), rx = clamp(at.x - M[0], K.BAT.x - .75, K.BAT.x + .85); let rem = K.SWING, sp = 1, t0 = 0;
     if (s.g !== 'miss') { rem = max(.034, at.t - B.T); sp = clamp(K.SWING / rem, .7, 1.7); t0 = K.SWING - rem * sp; B.hitAt = min(B.T + rem, B.ts - .002); on(B.hitAt, () => { me.h.speed = 1; contact(B.shot); }); }
-    me.play(BATTING[s.clip], .05, { t: t0, speed: sp }); slideTo(me, rx * B.m, max(.05, rem)); mark.visible = r0.visible = r1.visible = arrow.visible = false; o.sfx?.card?.();
+    me.play(BATTING[s.clip], .05, { t: t0, speed: sp }); slideTo(me, rx * B.m, max(.05, rem)); mark.visible = r0.visible = r1.visible = arrow.visible = false; sf()?.card?.();
     if (I.user) { const c = s.g === 'ok' ? TIME.ok[1] : TIME[s.g][1]; H.call(kind === 'def' ? 'ডিফেন্স' : s.name, timing(s.g, e), c, 1500); }
   }
   function contact(s) {
@@ -164,7 +166,7 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
 
   // the fielding side at work. pl is in the batter's own space: x * m is the world
   function field(pl, t0, fl) {
-    const m = B.m, keep = crew[1], bwl = crew[0]; if (pl.who !== 1) on(t0 + .25, () => { keep.go(-.35, -10.95, { v: B.spin ? 3 : 5, then: () => keep.face(0, 0).play(CLIP.ready, .2) }); }); if (pl.who !== 0) on(t0 + max(.35, CLIP.bowl.end - K_LEAP + .05 - B.T), () => { bwl.go(-.5, 10.8, { v: 4.6, then: () => bwl.face(ball.position.x, ball.position.z).play(CLIP.ready, .2) }); });
+    const m = B.m, keep = crew[1], bwl = crew[0]; if (pl.who !== 1 && !(demo && C.keep)) on(t0 + .25, () => { keep.go(-.35, -10.95, { v: B.spin ? 3 : 5, then: () => keep.face(0, 0).play(CLIP.ready, .2) }); }); if (pl.who !== 0) on(t0 + max(.35, CLIP.bowl.end - K_LEAP + .05 - B.T), () => { bwl.go(-.5, 10.8, { v: 4.6, then: () => bwl.face(ball.position.x, ball.position.z).play(CLIP.ready, .2) }); });
     const goal = pl.p ? pl.p : fl.pts.find(p => p.over) || fl.pts[fl.pts.length - 1], gx = goal.x * m, gz = goal.z, near = crew.map((c, i) => ({ c, i, d: hypot(c.x - gx, c.z - gz) })).filter(q => q.i > 1 && q.i !== pl.who).sort((a, b) => a.d - b.d);
     if (pl.who == null) { near.slice(0, 2).forEach(({ c, d }, k) => { const f = max(.2, 1 - (k ? 9 : 2.5) / d), n = 60.2 / max(60.2, hypot(gx, gz)); on(t0 + .35 + k * .1, () => c.go(mixn(c.x, gx * n, f), mixn(c.z, gz * n, f), { v: 7.2, then: () => c.play(k ? CLIP.hips : CLIP.sad, .4) })); }); return; }
     near.slice(0, 2).forEach(({ c, d }) => { if (d > 6) on(t0 + .5, () => c.go(mixn(c.x, gx, .4), mixn(c.z, gz, .4), { v: 5, then: () => c.play(CLIP.ready, .3) })); });
@@ -252,7 +254,7 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
 
   // ---------------------------------------------------------------- one ball from start to finish
   async function ballNow() {
-    const first = I.seen < 2; I.seen++; setUp(); bug(); H.runBtn(false); view(I.user ? TV : BOWLV, true); let b; const lastB = I.last;
+    const first = I.seen < 2; I.seen++; setUp(); if (demo) scene_(); bug(); H.runBtn(false); view(I.user ? TV : BOWLV, true); let b; const lastB = I.last;
     if (I.user) {
       if (I.free) { H.call('ফ্রি হিট!', '', '', 1800); say('free'); } if (first) H.tip(touch ? 'বাঁয়ে <b>জয়স্টিক</b>: কোন দিকে মারবে · বৃত্তটা <b>ছোট হয়ে মিললে</b> ডানের বোতাম চাপো' : '<b>← → ↑ ↓</b> বা মাউস: দিক · <b>স্পেস</b>: মাটিতে · <b>L</b>: উঁচুতে · <b>X</b>: ঠেকাও · বৃত্ত মিললে চাপো', 9000);
       b = import.meta.env.DEV && globalThis.crkBall || K.botBowl({ pace: bowlerP().type === 'pace', level: LV.bot, aggr: .5 }); if (I.free) b.no = false; await sleep(first ? 1.6 : .5);
@@ -267,12 +269,12 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
   // the user bowls: choose where it lands and what it does, then time the release
   async function aimBall(first) {
     const p = bowlerP(), kinds = p.type === 'pace' ? K.PACE : K.SPIN.slice(0, 3), keys_ = { '1': 0, '2': 1, '3': 2, '4': 3 }; let k = I.kind_ && kinds.includes(I.kind_) ? I.kind_ : kinds[0], wx = -.12 * B.m, wz = -5.2, go = false; el.classList.add('k-bowl');
-    const chips = () => H.pick([...kinds.map((x, i) => ({ id: x, label: K.BOWLS[x].n, key: i + 1, cls: x === k ? 'on' : '' })), { id: 'field', label: 'ফিল্ড: ' + K.FIELDS[I.kind].n, key: 'F', cls: 'fd' }, { id: 'go', label: 'বল করো', key: '␣', cls: 'go' }], id => { if (id === 'go') go = true; else if (id === 'field') nextField(); else { k = I.kind_ = id; o.sfx?.tick?.(); chips(); } }), nextField = () => { const l = Object.keys(K.FIELDS); newField(l[(l.indexOf(I.kind) + 1) % 3]); F = I.F.map(f => ({ ...f })); F[1].z = B.spin ? -11.9 : -17.6; F.forEach((f, i) => { if (i > 1) crew[i].go(f.x * B.m, f.z, { v: 9, then: () => crew[i].face(B.m * .4, -9).play(CLIP.idle, .3) }); }); chips(); };
-    chips(); if (first) H.tip(touch ? 'পিচে <b>আঙুল টেনে</b> ঠিক করো বল কোথায় পড়বে, তারপর <b>বল করো</b>' : 'মাউস বা <b>← → ↑ ↓</b>: বল কোথায় পড়বে · <b>১-৪</b>: ধরন · <b>স্পেস</b>: বল করো', 9000); I.marking = (x, z) => { wx = clamp(x, -1.7, 1.7); wz = clamp(z, -9.3, .4); }; mark.visible = true; const t0 = now;
-    await until(() => { const q = stick(input), P = input.pressed; wx = clamp(wx + q.x * .022, -1.7, 1.7); wz = clamp(wz - q.y * .085, -9.3, .4); mark.position.set(wx, .012, wz); mark.material.opacity = .75 + .25 * sin(now * 6); for (const x in keys_) if (P[x] && kinds[keys_[x]]) { k = I.kind_ = kinds[keys_[x]]; o.sfx?.tick?.(); chips(); } if (P.f) nextField(); return go || P[' '] || P.enter || AUTO && now > t0 + .4; });
+    const chips = () => H.pick([...kinds.map((x, i) => ({ id: x, label: K.BOWLS[x].n, key: i + 1, cls: x === k ? 'on' : '' })), { id: 'field', label: 'ফিল্ড: ' + K.FIELDS[I.kind].n, key: 'F', cls: 'fd' }, { id: 'go', label: 'বল করো', key: '␣', cls: 'go' }], id => { if (id === 'go') go = true; else if (id === 'field') nextField(); else { k = I.kind_ = id; sf()?.tick?.(); chips(); } }), nextField = () => { const l = Object.keys(K.FIELDS); newField(l[(l.indexOf(I.kind) + 1) % 3]); F = I.F.map(f => ({ ...f })); F[1].z = B.spin ? -11.9 : -17.6; F.forEach((f, i) => { if (i > 1) crew[i].go(f.x * B.m, f.z, { v: 9, then: () => crew[i].face(B.m * .4, -9).play(CLIP.idle, .3) }); }); chips(); };
+    chips(); if (first) H.tip(touch ? 'পিচে <b>আঙুল টেনে</b> ঠিক করো বল কোথায় পড়বে, তারপর <b>বল করো</b>' : 'মাউস বা <b>← → ↑ ↓</b>: বল কোথায় পড়বে · <b>১-৪</b>: ধরন · <b>স্পেস</b>: বল করো', 9000); I.marking = (x, z) => { wx = clamp(x, -1.7, 1.7); wz = clamp(z, -9.3, .4); }; mark.visible = !demo; const t0 = now;
+    await until(() => { const q = stick(input), P = input.pressed; wx = clamp(wx + q.x * .022, -1.7, 1.7); wz = clamp(wz - q.y * .085, -9.3, .4); mark.position.set(wx, .012, wz); mark.material.opacity = .75 + .25 * sin(now * 6); for (const x in keys_) if (P[x] && kinds[keys_[x]]) { k = I.kind_ = kinds[keys_[x]]; sf()?.tick?.(); chips(); } if (P.f) nextField(); return go || P[' '] || P.enter || AUTO && now > t0 + .4; });
     H.pick(null); I.marking = null; if (dead) return {}; if (AUTO) { const a = K.botBowl({ pace: p.type === 'pace', level: 1 }); wx = a.bx * B.m; wz = a.bz; k = a.k; }
     const w = K.BOWLS[k], base = { k, bx: wx * B.m, bz: wz, v: w.v * (1.0 + random() * .04), swing: w.swing || 0, turn: w.turn || 0, spin: !!w.spin }; bowl({ ...base }); let e = AUTO ? 0 : null; const T0 = -.2, vAt = t => .84 * (1 + (t - T0) / (B.ru + K_LEAP + T0)); H.tip('<b>সবুজে</b> থামাও: ' + (touch ? 'স্ক্রিনে চাপ দাও' : 'স্পেস চাপো'), 2600);
-    await until(() => { H.meter(vAt(B.T), ''); if (e == null && B.T > -B.ru * .8 && tapped()) e = B.T - T0; return e != null || B.T > -.03; }); const a = e == null ? 9 : abs(e), g = a < .06 ? 0 : a < .14 ? 1 : 2; H.meter(vAt(e == null ? B.T : e + T0), ['একদম ঠিক!', 'ভালো', e == null ? 'দেরি হয়ে গেছে' : e < 0 ? 'আগে ছেড়েছ' : 'দেরিতে ছেড়েছ'][g]); setTimeout(() => H.meter(null), 650); H.tipOff(); if (!g) o.sfx?.special?.();
+    await until(() => { H.meter(vAt(B.T), ''); if (e == null && B.T > -B.ru * .8 && tapped()) e = B.T - T0; return e != null || B.T > -.03; }); const a = e == null ? 9 : abs(e), g = a < .06 ? 0 : a < .14 ? 1 : 2; H.meter(vAt(e == null ? B.T : e + T0), ['একদম ঠিক!', 'ভালো', e == null ? 'দেরি হয়ে গেছে' : e < 0 ? 'আগে ছেড়েছ' : 'দেরিতে ছেড়েছ'][g]); setTimeout(() => H.meter(null), 650); H.tipOff(); if (!g) sf()?.special?.();
     const s = [.05, .16, .40][g], n = () => (random() + random() + random() - 1.5) * 1.3; const b = { ...base, bx: base.bx + n() * s, bz: clamp(base.bz + n() * s * 4.2, -9.6, 1), swing: base.swing * [1.25, 1, .5][g], turn: base.turn * [1.3, 1, .5][g], v: base.v * [1.03, 1, .96][g], no: e != null && e > .14 && !I.free, rel: g }; const keep = B.ev, T = B.T; // the real ball replaces the planned one before it leaves the hand
     B.ev = keep.filter(q => q.t < 0 || q.t === CLIP.bowl.end - K_LEAP); const ev = B.ev; B.ev = []; bowl(b); B.ev = [...ev, ...B.ev.filter(q => q.t >= 0 && q.t !== CLIP.bowl.end - K_LEAP)].sort((x, y) => x.t - y.t); B.T = T; REC.on = T > -.42; crew[0].put(B.rx, crew[0].z, PI); if (T < -K_LEAP) crew[0].go(B.rx, B.rz, { dur: -K_LEAP - T, fade: .05 }); else crew[0].put(B.rx, B.rz, PI).play(CLIP.bowl, 0, { t: T + K_LEAP }); mark.visible = false; el.classList.remove('k-bowl'); return b;
   }
@@ -313,19 +315,19 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
     if (n > 0) { s.st ^= 1; }
     if (I.user || AUTO) p = pick(n ? can : can.filter(q => q.type === 'pace')); else { const v = await H.ask(n ? `${bn(n + 1)} নম্বর ওভার কে করবে?` : 'প্রথম ওভার কে করবে?', n ? `${TM[I.bt].name} ${bn(s.runs)}/${bn(s.wk)}${I.goal ? ` · আর ${bn(I.goal - s.runs)} রান চাই` : ''}` : 'পেসে গতি আর সুইং, স্পিনে বাঁক।', can.slice(0, 4).map(q => [q.n, q.i, q.balls ? `${q.kind} · ${bn(q.w)}-${bn(q.given)}` : q.kind])); p = t.men[v]; }
     if (dead) return; setBowler(p.i); I.last = null; if (I.user || AUTO) newField(s.balls === 0 && !quick ? 'attack' : pick(I.goal && I.goal - s.runs > 40 ? ['attack', 'normal'] : ['normal', 'normal', 'defend'])); else newField(I.kind || 'normal');
-    setUp(); bug(); view(portrait(crew[0], { r: 3.7, h: 1.6, y: 1.42, f: 26, from: .35, w: -.09 })); crew[0].play(CLIP.hips, 0); H.call(p.n, p.kind, '#1559c9', 2200); await rest(n ? 1.7 : 2.0);
+    setUp(); bug(); view(portrait(crew[0], { r: 3.7, h: 1.6, y: 1.42, f: 26, from: .35, w: -.09 })); crew[0].play(CLIP.hips, 0); H.call(p.n, p.kind, '#1559c9', 2200); if (!demo) await rest(n ? 1.7 : 2.0);
   }
   async function innings(k) {
-    const bt = order[k], bl = 1 - bt; I = { k, bt, bl, sc: score[k], user: bt === 0, over: [], seen: 0, kind: 'normal', free: false, goal: k ? score[0].runs + 1 : 0, aggr: .4, bowler: -1 }; for (const m of [...crew, ...bats]) m?.kill(); crew = []; bats = []; const t = TM[bl]; crew[0] = null; crew[1] = person(ROLE.keeper, kitOf(t, t.men[5]), { lod: lite ? 1 : 0 }); for (let i = 2; i < 11; i++) crew[i] = person(ROLE.fielder, kitOf(t, t.men[i % 5]), { lod: 1, mirror: i % 2 === 0, tall: t.men[i].tall }); bats = I.sc.pair.map(n => batter(TM[bt].men[n]));
-    A.setButtons(I.user ? [{ id: 'g', label: 'মাটিতে', cls: 'green' }, { id: 'lf', label: 'উঁচুতে', cls: 'red' }, { id: 'df', label: 'ঠেকাও', cls: 'blue' }] : []); el.classList.toggle('k-field', !I.user); side(); for (const p of t.men) { p.balls = p.given = p.w = 0; } for (const p of TM[bt].men) { p.r = p.b = p.f4 = p.f6 = 0; p.how = ''; }
+    const bt = order[k], bl = 1 - bt; I = { k, bt, bl, sc: score[k], user: bt === 0 && !demo, over: [], seen: 0, kind: 'normal', free: false, goal: k ? score[0].runs + 1 : 0, aggr: .4, bowler: -1 }; for (const m of [...crew, ...bats]) m?.kill(); crew = []; bats = []; const t = TM[bl]; crew[0] = null; crew[1] = person(ROLE.keeper, kitOf(t, t.men[5]), { lod: lite ? 1 : 0 }); for (let i = 2; i < 11; i++) crew[i] = person(ROLE.fielder, kitOf(t, t.men[i % 5]), { lod: 1, mirror: i % 2 === 0, tall: t.men[i].tall }); bats = I.sc.pair.map(n => batter(TM[bt].men[n]));
+    if (demo) { for (const p of t.men) p.balls = 0; } A.setButtons(I.user ? [{ id: 'g', label: 'মাটিতে', cls: 'green' }, { id: 'lf', label: 'উঁচুতে', cls: 'red' }, { id: 'df', label: 'ঠেকাও', cls: 'blue' }] : []); el.classList.toggle('k-field', !I.user); side(); for (const p of t.men) { p.balls = p.given = p.w = 0; } for (const p of TM[bt].men) { p.r = p.b = p.f4 = p.f6 = 0; p.how = ''; }
     const s = I.sc; while (s.balls < OV * 6 && s.wk < WK && !(I.goal && s.runs >= I.goal) && !dead) { if (s.balls % 6 === 0 && I.done !== s.balls) { I.done = s.balls; await newOver(); } if (dead) return; await ballNow(); }
   }
   let order = [0, 1], score = [];
   async function play() {
-    score = [0, 1].map(() => ({ runs: 0, wk: 0, balls: 0, ext: 0, pair: [0, 1], st: 0, next: 2 })); I = null; B = null; st.reset(); st.board('idle'); ball.visible = false; H.vis(false); view(t => { const a = .5 + t * .16; C.tp.set(sin(a) * 52, 14 + 11 * Math.exp(-t * .12), cos(a) * 52); C.tl.set(0, 3, 0); C.tf = 52; C.k = 5; }); snd.roar(.7); st.cheer(.75, 5); ump.put(.8, 3, PI).play(CLIP.umpire, 0); leg.put(-.6, 3.4, PI).play(CLIP.umpire, 0);
+    score = [0, 1].map(() => ({ runs: 0, wk: 0, balls: 0, ext: 0, pair: [0, 1], st: 0, next: 2 })); I = null; B = null; st.reset(); st.board('idle'); ball.visible = false; H.vis(false); view(t => { const a = [.5, .5, .5, 1.9, 2.6][o.mode] + t * .16; C.tp.set(sin(a) * 52, 14 + 11 * Math.exp(-t * .12), cos(a) * 52); C.tl.set(0, 3, 0); C.tf = 52; C.k = 5; }); snd.roar(.7); st.cheer(.75, 5); ump.put(.8, 3, PI).play(CLIP.umpire, 0); leg.put(-.6, 3.4, PI).play(CLIP.umpire, 0);
     st.show((g, w, h) => { [[TM[0], 256], [TM[1], 768]].forEach(([t, x]) => { const f = face(t.char); if (f) { const k = min(330 / f.width, 330 / f.height); g.drawImage(f, x - f.width * k / 2, 60, f.width * k, f.height * k); } g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 50px "Anek Bangla",sans-serif'; g.fillText(t.name, x, 450, 470); }); g.fillStyle = '#ffd84a'; g.font = '400 90px "Lilita One",sans-serif'; g.fillText('VS', w / 2, 260); });
     if (SKIP) order = SKIP === 'bat' ? [0, 1] : [1, 0]; else {
-    H.banner(`${TM[0].name}`, TM[0].shirt, 'বনাম'); await rest(1.9); H.banner(TM[1].name, TM[1].shirt); await rest(1.9); if (dead) return; const c = await H.ask('টস', `${bn(OV)} ওভার, ${bn(WK)} উইকেট · স্তর: ${LV.n}`, [['হেড', 'h'], ['টেল', 't']], AUTO ? 'h' : null); if (dead) return; const f = random() < .5 ? 'h' : 't', won = f === c; o.sfx?.special?.();
+    H.banner(`${TM[0].name}`, TM[0].shirt, 'বনাম'); await rest(1.9); H.banner(TM[1].name, TM[1].shirt); await rest(1.9); if (dead) return; const c = await H.ask('টস', `${bn(OV)} ওভার, ${bn(WK)} উইকেট · স্তর: ${LV.n}`, [['হেড', 'h'], ['টেল', 't']], AUTO ? 'h' : null); if (dead) return; const f = random() < .5 ? 'h' : 't', won = f === c; sf()?.special?.();
     if (won) { const v = await H.ask(`${f === 'h' ? 'হেড' : 'টেল'} পড়েছে, টস জিতেছ!`, 'আগে কী করবে?', [['ব্যাটিং', 1, 'আগে রান তোলো'], ['বোলিং', 0, 'আগে আটকাও']], AUTO ? +(AUTO !== 'bowl') : null); order = v ? [0, 1] : [1, 0]; } else { const v = AUTO === 'bowl' ? 1 : random() < .5; order = v ? [1, 0] : [0, 1]; await H.ask(`${f === 'h' ? 'হেড' : 'টেল'} পড়েছে, টস হেরেছ`, `${TM[1].name} আগে ${v ? 'ব্যাটিং' : 'বোলিং'} নিয়েছে।`, [['খেলা শুরু', 1]], AUTO ? 1 : null); }
     }
     if (dead) return; H.vis(true); await innings(0); if (dead) return; st.cheer(.7, 4); view(orbit(0, 2, 0, 44, 17, .8, .1, 46)); const g = score[0].runs + 1, us = order[1] === 0; H.vis(false); await H.ask(`লক্ষ্য ${bn(g)} রান`, us ? `${bn(OV)} ওভারে ${bn(g)} রান করলেই জয় তোমার। হাতে ${bn(WK)} উইকেট।` : `${TM[1].name}-কে ${bn(g - 1)} রানের মধ্যে আটকে রাখো।`, [[us ? 'ব্যাট হাতে নামি' : 'বল হাতে নামি', 1]], AUTO ? 1 : null); if (dead) return; H.vis(true); await innings(1); if (dead) return; await end();
@@ -336,7 +338,38 @@ export async function match(o, { progress = () => {}, alive = () => true, ready 
     A.result({ title: tie ? 'টাই! সমান সমান' : win ? `জিতে গেছ! ${by}` : `হেরে গেছ, ${by}`, win: win || tie, rows: [[TM[0].name, `${bn(a.runs)}/${bn(a.wk)} (${bn(ovs(a.balls))})`], [TM[1].name, `${bn(b.runs)}/${bn(b.wk)} (${bn(ovs(b.balls))})`], ['তোমার সেরা ব্যাটার', `${top.n} ${bn(top.tr || 0)}`], ['তোমার সেরা বোলার', (wk.tw || 0) ? `${wk.n} ${bn(wk.tw)}-${bn(wk.tg)}` : '–'], ['ম্যাচের সেরা', best.n]], again: () => { for (const p of men) p.tr = p.tw = p.tg = 0; play().catch(oops); } });
   }
   const oops = e => { if (!dead) console.error(e); };
-  if (import.meta.env.DEV) globalThis.crk = { A, C, view, get fast() { return FAST; }, set fast(v) { FAST = v; }, get B() { return B; }, get I() { return I; }, get crew() { return crew; }, get bats() { return bats; }, get score() { return score; }, st, FX, K, ump, ball, portrait, orbit, stands, TV, BOWLV, CLIP, swing, more, get rep() { return rep; }, TM, pets, V, finish: r => finish(r) };
-  await FX.prepare(); ready(); play().catch(oops);
-  return { stop() { dead = true; waits = []; globalThis.speechSynthesis?.cancel?.(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', mv); removeEventListener('pointerup', upp); snd.stop(); FX.dispose(); for (const t of TM) for (const p of t.men) p.kit_?.dispose(); umpKit.dispose(); scene.environment?.dispose?.(); A.stop(); } };
+  if (import.meta.env.DEV) globalThis.crk = { A, C, view, demoOf: () => demo, get fast() { return FAST; }, set fast(v) { FAST = v; }, get B() { return B; }, get I() { return I; }, get crew() { return crew; }, get bats() { return bats; }, get score() { return score; }, st, FX, K, ump, ball, portrait, orbit, stands, TV, BOWLV, CLIP, swing, more, get rep() { return rep; }, TM, pets, V, finish: r => finish(r) };
+
+  // ---------------------------------------------------------------- behind the menu: the same two sides, seen close, with room for the words
+  let shots = 0; function scene_() { // one ball, one camera; each level opens with its own
+    const b = B, m = b.m, wide = camera.aspect >= .9, bat = striker(), n = (o.mode - 2 + shots++) % 3; C.sx = wide ? -.07 : -.07; C.sy = wide ? .02 : .16; const f = wide ? 1 : 1.35;
+    C.fn = [ // the batter from the off side; the bowler running in; over the keeper's shoulder under the lamps
+      t => { const a = .74 - t * .03, r = 3.0; C.tp.set(bat.x + sin(a) * r * m, .42, K.BAT.z + cos(a) * r); C.tl.set(bat.x, 1.30, K.BAT.z); C.tf = 50 * f; C.k = 6; if (b.hit) { C.tp.set(3.6 * m, .7, K.BAT.z + 3.3); C.tl.x = K.BAT.x * m; C.k = 1.4; } },
+      t => { const c = crew[0]; C.tp.set(c.x - 1.25, .5, c.z - 3.5); C.tl.set(c.x, 1.32, c.z); C.tf = 50 * f; C.k = 9; },
+      t => { C.tp.set((-1.5 + t * .05) * m, .5 + t * .03, K.BAT.z - 2.9); C.tl.set(K.BAT.x * m, 1.42, K.BAT.z); C.tf = 52 * f; C.k = 6; if (b.hit) { C.tp.set(-3.9 * m, 1.25, K.BAT.z - 5.4); C.k = 1.6; } },
+    ][n]; C.t = 0; C.cut = true; C.keep = n === 2;
+  }
+  async function show() { while (!dead && demo) { score = [0, 1].map(() => ({ runs: 0, wk: 0, balls: 0, ext: 0, pair: [0, 1], st: 0, next: 2 })); order = [0, 1]; st.board('idle'); await innings(0); await sleep(.5); } }
+
+  // ---------------------------------------------------------------- the life of the ground: behind the menu, played, left, closed
+  function clear() {
+    waits = []; rep = null; over_ = null; REC.on = false; slides.clear(); for (const m of [...crew, ...bats]) m?.kill(); crew = []; bats = []; I = B = null; trail.length = 0; tail.visible = ball.visible = mark.visible = arrow.visible = r0.visible = r1.visible = false; spots.count = spotN = 0; C.shake = C.sx = C.sy = 0; C.alt = 0;
+    H.clear(); A.setButtons([]); el.classList.remove('k-bowl', 'k-field'); el.querySelector('.a-end')?.remove(); globalThis.speechSynthesis?.cancel?.(); if (snd !== MUTE) snd.stop(); snd = MUTE; st.reset(); st.board('idle');
+  }
+  let was = ''; function dress(p) { // another level, another side, another hour of the day
+    if (p) o = p; const k = [o.char, o.name, o.mode, o.bots[(o.mode - 2) % o.bots.length]].join(); if (k !== was) { was = k; for (const t of TM) for (const q of t.men) q.kit_?.dispose(); read(); st.mood(o.mode); st.sides(TM[0], TM[1]); mascots(); } else read();
+  }
+  let phase = 'wait', soon = false, left = 0;
+  const G = {
+    stop() { if (dead) return; clearTimeout(left); clear(); dead = true; canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', mv); removeEventListener('pointerup', upp); FX.dispose(); for (const t of TM) for (const p of t.men) p.kit_?.dispose(); umpKit.dispose(); st.drop(); A.stop(); A.renderer.forceContextLoss(); }, stale: () => false,
+    attract(on, p) { if (dead || lite) return false; clearTimeout(left); if (!on) { if (phase === 'menu') G.leave(); return false; } if (phase !== 'menu') { clear(); dress(p); shots = 0; phase = 'menu'; demo = AUTO = true; H.vis(false); C.cut = true; st.cheer(.3, 4); show().catch(oops); } A.park(false); el.classList.add('under'); el.style.opacity = 1; return true; },
+    enter(p) {
+      if (dead) return; clearTimeout(left); if (phase === 'menu') { phase = 'wait'; el.style.transition = 'opacity .15s'; el.style.opacity = 0; left = setTimeout(() => { el.style.transition = 'opacity .4s'; G.enter(p); }, 160); return; }
+      demo = false; AUTO = TEST; clear(); dress(p); o.sfx?.unlock?.(); snd = groundSound(o.sfx); phase = 'play'; A.park(false); el.classList.add('under'); el.style.opacity = 1; play().catch(oops); if (soon) { soon = false; G.begin(); }
+    },
+    begin() { if (dead) return; if (phase === 'wait') { soon = true; return; } el.classList.remove('under'); },
+    leave() { if (dead) return; phase = 'wait'; soon = false; el.classList.add('under'); el.style.opacity = 0; if (snd !== MUTE) snd.stop(); snd = MUTE; left = setTimeout(() => { A.park(true); demo = false; clear(); }, 420); },
+  };
+  if (import.meta.env.DEV) { let hold = false; A.loop((dt, t) => { if (hold) return; for (let i = 0; i < FAST; i++) tick(dt, t); }); let T_ = 0; globalThis.stg = { A, FX, S: {}, G, go: dt => { T_ += dt; tick(dt, T_); }, set manual(v) { hold = v; } }; }
+  dress(o); if (!park) A.park(false); await breath(); const parked = park; if (parked) A.park(false); await FX.prepare(); if (parked) A.park(true); if (!alive()) { G.stop(); return null; } progress(1); return G;
 }

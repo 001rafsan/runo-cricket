@@ -1,7 +1,7 @@
 // The sound of the ground, all synthesised: a crowd that swells and settles, claps, the crack of the bat, the thud of the
 // pitch, stumps and a short drum-and-brass call for boundaries.
 export function groundSound(sfx) {
-  const b = sfx?.bus?.(); if (!b) return { tick() {}, crack() {}, thud() {}, rattle() {}, roar() {}, groan() {}, call() {}, catch() {}, stop() {} };
+  const b = sfx?.bus?.(); if (!b) return new Proxy({}, { get: () => () => {} }); // no sound here: every call is quietly ignored
   const { ac, out, noise } = b, bus = ac.createGain(); bus.gain.value = .9; bus.connect(out); const now = () => ac.currentTime, live = [];
   const len = ac.sampleRate * 5, buf = ac.createBuffer(2, len, ac.sampleRate); // murmur: many slow voices of noise
   for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); let br = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; br = br * .985 + w * .12; d[i] = br * .7 + w * .10; } for (let i = 0; i < 4000; i++) { const k = i / 4000; d[i] = d[i] * k + d[len - 4000 + i] * (1 - k); } }
