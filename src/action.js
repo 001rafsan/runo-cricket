@@ -14,7 +14,7 @@ function build(o) { // one ground for all three levels: the hour, the other side
   s.job = load().then(m => s.live ? m.game(o, { park: true, alive: () => s.live, progress: v => { s.v = v * .8; s.on?.(s.v); } }) : null).then(g => { if (!s.live) { g?.stop(); return null; } s.game = g; setTimeout(wake, 30); return g; }); s.job.catch(() => { if (slot === s) slot = null; }); return s;
 }
 if (import.meta.env.DEV) globalThis.slot_ = () => slot;
-export const preload = (m, o) => { if (inside) return; if (small || !o) load().then(q => q.warm()).catch(() => {}); else if (build(o).game) wake(); };
+export const preload = (m, o) => { if (inside) return; if (!small && o) build(o).job.catch(() => {}); load().then(q => q.warm()).catch(() => {}).then(() => o?.show?.free(m)); }; // the menu's film comes after the game's own files
 export function open(o) { const s = build(o); inside = true; if (s.game) { s.in = true; s.game.enter(o); } }
 export function start(o) {
   let live = true; const s = build(o), S = o.show; inside = true; const go = g => { if (!live || !g) return; if (!s.in) { s.in = true; g.enter(o); } g.begin(); S?.leave(); };

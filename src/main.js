@@ -447,7 +447,7 @@ const fullPath = p => (p === '/' ? (BASE || '') + '/' : BASE + p);
 function syncUrl() { const p = fullPath(pagePath()); if (location.pathname !== p) history.replaceState(history.state, '', p + location.search); }
 const rawPath = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : location.pathname;
 const opening = rawPath.replace(/\/+$/, '') || '/';
-ready(); if (!ACTION.show) setTimeout(() => login.warm(), 400); if (!navigator.connection?.saveData) setTimeout(() => ACTION.preload?.(menu.size, actOf(menu.size)), 1500); history.replaceState(null, '', fullPath('/') + location.search); history.pushState({ menu: 1 }, '');
+ready(); if (!ACTION.show) setTimeout(() => login.warm(), 400); if (!navigator.connection?.saveData) setTimeout(() => ACTION.preload?.(menu.size, actOf(menu.size)), 300); history.replaceState(null, '', fullPath('/') + location.search); history.pushState({ menu: 1 }, '');
 setInterval(syncUrl, 250); addEventListener('popstate', () => setTimeout(syncUrl, 0));
 async function enterPlay() {
   const saved = loadSavedGame();
