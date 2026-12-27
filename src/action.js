@@ -7,7 +7,7 @@ export const show = { home: 'মাঠ', label: 'স্তর:', level: 'ম্�
 let code = null; const load = () => code ??= import('./match.js').catch(e => { code = null; throw e; });
 export const early = () => { load().then(m => m.warm()).catch(() => {}); };
 const small = matchMedia('(hover: none), (pointer: coarse)').matches && (navigator.deviceMemory || 4) < 6 || navigator.deviceMemory < 4;
-let slot = null, inside = false, window_ = null; const wake = () => { if (inside || !window_?.on || document.body.classList.contains('login-on')) return; if (slot?.game?.attract(true, slot.o)) window_.awake(true); }, rest = () => { if (!inside) slot?.game?.attract(false); };
+let slot = null, inside = false, window_ = null; const wake = () => {}, rest = () => {}; // behind the menu the full-HD film goes on; the finished world sleeps until the click
 function drop() { const s = slot; slot = null; if (s) { s.live = false; s.game?.stop(); s.game = null; } }
 function build(o) { // one ground for all three levels: the hour, the other side and their skill change on it
   if (o.show && !window_) { window_ = o.show; window_.hook = v => v ? wake() : rest(); } if (slot) { slot.o = o; return slot; } const s = slot = { o, live: true, on: null, v: 0, game: null };

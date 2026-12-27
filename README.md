@@ -7,7 +7,7 @@ A floodlit 3D cricket match in the browser: eleven against eleven, one player ag
 - **Bowling:** choose the bowler, the landing spot, seam / swing / slower ball or off / leg spin, then time the release.
 - Runs are taken automatically; steal one more at a stated run-out risk. Wides, no-balls, free hits, three field settings.
 - Television look: score strip, slow-motion replays, crowd, big screens, umpire signals, Bengali commentary captions.
-- Levels: easy (sunny afternoon), middle (dusk), hard (night final). Behind the menu the two sides play on by themselves; one click starts your own match in the same ground.
+- Levels: easy (sunny afternoon), middle (dusk), hard (night final). Behind the menu a full-HD film of the ground plays; one click starts your own match.
 - Classic: 5 overs and 5 wickets. Quick: 2 overs, 3 wickets.
 
 Teams, players and the ground are invented; no real league, player, sponsor or stadium is used.
