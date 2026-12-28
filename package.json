@@ -1,7 +1,7 @@
 {
   "name": "runo-cricket",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.5.0"
@@ -10,7 +10,7 @@
     "dev": "vite --open",
     "build": "vite build",
     "start": "node server/lan.js",
-    "test": "node src/engine.test.js && node server/hub.test.js",
+    "test": "node src/engine.test.js && node src/ck/ck.test.js && node server/hub.test.js",
     "deploy": "vite build && wrangler deploy",
     "build:app": "vite build --outDir app-dist --emptyOutDir",
     "apk": "npm run build:app && cap sync android && cd android && gradlew assembleRelease"

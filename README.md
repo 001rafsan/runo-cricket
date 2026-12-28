@@ -1,35 +1,34 @@
-# RUNO Cricket (ক্রিকেট)
+# RUNO · ক্রিকেট
 
-A floodlit 3D cricket match in the browser: eleven against eleven, one player against the computer, with the RUNO menu around it.
-
-- **Batting:** pick a direction (arrows, mouse or joystick) and press at the right moment: along the ground, in the air or a block.
-  Fifteen named strokes; early or late contact means edges, catches, bowled, leg before.
-- **Bowling:** choose the bowler, the landing spot, seam / swing / slower ball or off / leg spin, then time the release.
-- Runs are taken automatically; steal one more at a stated run-out risk. Wides, no-balls, free hits, three field settings.
-- Television look: score strip, slow-motion replays, crowd, big screens, umpire signals, Bengali commentary captions.
-- Levels: easy (sunny afternoon), middle (dusk), hard (night final). Behind the menu a full-HD film of the ground plays; one click starts your own match.
-- Classic: 5 overs and 5 wickets. Quick: 2 overs, 3 wickets.
-
-Teams, players and the ground are invented; no real league, player, sponsor or stadium is used.
-
-## How it is made
-
-| File | What it does |
-| --- | --- |
-| `src/match.js` | the match ball by ball: people, controls, cameras, replays, score |
-| `src/crk3d.js` | ball flight, timing, fielding, running and the computer's play (no graphics) |
-| `src/stadium.js` | the ground, the crowd, lights, boards, stumps |
-| `src/human.js` | the players: one skinned mesh each, posed by a small solver instead of recorded motion |
-| `src/crkhud.js`, `src/crksound.js`, `src/crkteam.js` | graphics, synthesised sound, teams and commentary |
-| `src/engine.js`, `src/board.js`, `src/play.js` | the table version used by the online rooms on the server |
-
-The people, the crowd and all sounds are made for this game. Grass, pitch and sky start from CC0 photographs:
-[Grass001](https://ambientcg.com/a/Grass001) (ambientCG), [dry_ground_01](https://polyhaven.com/a/dry_ground_01) and
-[belfast_sunset_puresky](https://polyhaven.com/a/belfast_sunset_puresky),
-[kloofendal_48d_partly_cloudy_puresky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and
-[kloppenheim_02_puresky](https://polyhaven.com/a/kloppenheim_02_puresky) (Poly Haven). The title font is Teko (SIL OFL 1.1).
+A whole cricket match in the browser: eleven against eleven in a full stadium, by day, at dusk or under the floodlights. On
+phones (landscape) and computers.
 
 Play: https://001rafsan.github.io/runo-cricket/
+
+**How it plays**
+
+- Quick match of 1 to 20 overs, a chase in the last two overs, a knock-out cup, and nets for practice.
+- **Batting:** pull the stick where the ball should go and press as the ring closes: front foot, back foot, a special stroke, or
+  leave it. Push, stroke or loft. Twenty-odd strokes, from the cover drive to the reverse sweep; early or late means an edge,
+  a miss, bowled or leg before.
+- **Bowling:** choose the bowler, the place, the kind of ball (swing, cutters, slower ball; off break, doosra, googly, flipper)
+  and stop the meter. Power, even and spread fields by the real limits.
+- Runs, overthrows, wides, no-balls and free hits, run-outs, stumpings, reviews with the ball's path drawn, super over.
+- A match is kept after every over and can be gone on with later.
+- Keyboard, touch or gamepad. The picture adjusts itself to slower machines.
+
+Teams, players, the ground and its sponsors are invented; no real league, player, sponsor or stadium is used.
+
+**How it is made**
+
+- `src/ck/`, numbers only, tested in Node: `ball.js` (flight, swing, spin, bounce), `bat.js` (strokes and contact), `field.js`,
+  `sim.js` (one ball from the run-up to the throw), `rules.js` (the laws of the match), `teams.js`.
+- `src/ck/`, the picture: `people.js` (bodies, kits, faces), `rig.js`, `pose.js`, `moves.js`, `actor.js` (movement), `world.js` (ground, crowd,
+  light), `stage.js`, `cams.js`, `post.js`, `audio.js` (every sound is made in the browser), `ui.js`, `input.js`, `main.js`.
+- `art/`: the Blender and Python scripts that build the stadium, the crowd and the players.
+- `server/`: rooms for the older game, one Cloudflare Worker with a Durable Object.
+
+**The older game** (with online rooms) is still here: open `classic.html` or choose it in the menu.
 
 ```
 npm install
@@ -37,3 +36,5 @@ npm run dev
 npm test
 npm run deploy
 ```
+
+People: Microsoft Rocketbox Avatars (MIT). Surfaces, trees, skies: Poly Haven (CC0). Fonts: SIL OFL. Full texts: `public/licences.txt`.

@@ -32,10 +32,10 @@ export function createRooms({ note, sound, size, mode = () => undefined, rules =
     if (host) {
       const link = address(), code = el('div', 'code'); [...room.code].forEach((d, i) => { const s = el('span', '', d); s.style.animationDelay = i * 45 + 'ms'; code.append(s); }); if (room.code === codeShown) code.classList.add('still'); codeShown = room.code;
       const ring = el('div', 'ring'); ring.id = 'ring'; ring.innerHTML = '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/><circle cx="22" cy="22" r="19" pathLength="100"/></svg><b></b>';
-      const share = async () => { const url = link ? `${link}/?room=${room.code}` : '', text = `RUNO ক্রিকেট খেলি! কোড: ${room.code}${url ? '\n' + url : ''}`; if (navigator.share) { try { await navigator.share({ title: 'RUNO', text }); } catch { /* closed */ } } else copy(text); };
+      const share = async () => { const url = link ? `${link}/classic.html?room=${room.code}` : '', text = `RUNO ক্রিকেট খেলি! কোড: ${room.code}${url ? '\n' + url : ''}`; if (navigator.share) { try { await navigator.share({ title: 'RUNO', text }); } catch { /* closed */ } } else copy(text); };
       const acts = el('div', 'acts', button('main', 'শেয়ার করো', share), button('', 'কোড কপি', () => copy(room.code)), button('', 'নতুন কোড', () => { sound.tick(); send({ t: 'code' }); }));
       const top = el('div', 'code-box', el('small', '', 'রুমের কোড, ৬০ সেকেন্ড চলবে'), el('div', 'code-row', code, ring), acts);
-      const qr = link ? el('div', 'qr') : null; if (qr) { qr.innerHTML = renderSVG(`${link}/?room=${room.code}`, { border: 1, blackColor: '#0a0a0a', whiteColor: '#fff' }); qr.append(el('small', '', link.replace(/^https?:\/\//, ''))); }
+      const qr = link ? el('div', 'qr') : null; if (qr) { qr.innerHTML = renderSVG(`${link}/classic.html?room=${room.code}`, { border: 1, blackColor: '#0a0a0a', whiteColor: '#fff' }); qr.append(el('small', '', link.replace(/^https?:\/\//, ''))); }
       kids.push(el('div', 'room-top', top, qr));
       if (room.asks.length) kids.push(el('div', 'asks', ...room.asks.map(a => el('div', 'ask', face(a.char), el('span', '', el('b', '', a.name), ' ঢুকতে চায়'), button('no', 'না', () => send({ t: 'answer', uid: a.uid, yes: false })), button('main', 'ঢুকতে দাও', () => { sound.uno(); send({ t: 'answer', uid: a.uid, yes: true }); })))));
     }

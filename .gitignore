@@ -38,3 +38,10 @@ android/build/
 android/local.properties
 *.apk
 *.keystore
+
+# My own benches and the installed skills
+lab.html
+lab2.html
+src/ck/lab.js
+src/ck/lab2.js
+.claude/

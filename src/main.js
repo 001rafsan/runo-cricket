@@ -443,11 +443,11 @@ function pagePath() {
   return d || (account.open_ ? '/profile' : login.open ? '/login' : !menu.open ? '/play' : '/');
 }
 const BASE = import.meta.env.BASE_URL.replace(/\/+$/, '');
-const fullPath = p => (p === '/' ? (BASE || '') + '/' : BASE + p);
-function syncUrl() { const p = fullPath(pagePath()); if (location.pathname !== p) history.replaceState(history.state, '', p + location.search); }
-const rawPath = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : location.pathname;
-const opening = rawPath.replace(/\/+$/, '') || '/';
-ready(); if (!ACTION.show) setTimeout(() => login.warm(), 400); if (!navigator.connection?.saveData) setTimeout(() => ACTION.preload?.(menu.size, actOf(menu.size)), 300); history.replaceState(null, '', fullPath('/') + location.search); history.pushState({ menu: 1 }, '');
+// this page stands beside the main one, so its places live behind the # sign
+const fullPath = p => `${BASE}/classic.html${location.search}${p === '/' ? '' : '#' + p}`;
+function syncUrl() { const p = pagePath(); if ((location.hash.slice(1) || '/') !== p) history.replaceState(history.state, '', fullPath(p)); }
+const opening = location.hash.slice(1) || '/';
+ready(); if (!ACTION.show) setTimeout(() => login.warm(), 400); if (!navigator.connection?.saveData) setTimeout(() => ACTION.preload?.(menu.size, actOf(menu.size)), 300); history.replaceState(null, '', fullPath('/')); history.pushState({ menu: 1 }, '');
 setInterval(syncUrl, 250); addEventListener('popstate', () => setTimeout(syncUrl, 0));
 async function enterPlay() {
   const saved = loadSavedGame();

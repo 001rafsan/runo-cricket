@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "RUNO Cricket",
-  "short_name": "RUNO Cricket",
-  "description": "থ্রিডি ক্রিকেট: বটের সঙ্গে বা বন্ধুদের সঙ্গে অনলাইনে, ভয়েস চ্যাটসহ",
+  "name": "RUNO ক্রিকেট",
+  "short_name": "RUNO ক্রিকেট",
+  "description": "পুরো স্টেডিয়ামে এগারো জনের থ্রিডি ক্রিকেট: ব্যাটিং, বোলিং, রিভিউ, টুর্নামেন্ট; মোবাইল ও কম্পিউটারে",
   "lang": "bn",
   "dir": "ltr",
   "start_url": "./",
@@ -12,9 +12,9 @@
     "fullscreen",
     "standalone"
   ],
-  "orientation": "any",
-  "background_color": "#000000",
-  "theme_color": "#0a0506",
+  "orientation": "landscape",
+  "background_color": "#07140f",
+  "theme_color": "#07140f",
   "categories": [
     "games",
     "entertainment"
@@ -42,7 +42,7 @@
   "shortcuts": [
     {
       "name": "এখনই খেলো",
-      "url": "play",
+      "url": "./?go",
       "icons": [
         {
           "src": "icon-192.png",
@@ -52,7 +52,7 @@
     },
     {
       "name": "রুম তৈরি",
-      "url": "room",
+      "url": "classic.html#/room",
       "icons": [
         {
           "src": "icon-192.png",
@@ -62,7 +62,7 @@
     },
     {
       "name": "জয়েন রুম",
-      "url": "join",
+      "url": "classic.html#/join",
       "icons": [
         {
           "src": "icon-192.png",
